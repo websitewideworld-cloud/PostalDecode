@@ -143,11 +143,11 @@ int run_auspost_tests() {
             {"5932211324", 52, "A124B",      {26, 23, 20, 52}},
             {"5977665544", 52, "C A P",      { 7, 61, 53,  1}},
             {"5956439111", 52, "ABA 9",      {52, 25,  0, 61}},
-            {"5961295478", 52, "C8   ",      { 7, 20, 45, 46}},
-            {"6282224535", 67, "555439    ", {14, 57, 58, 28}},
-            {"6279438541", 67, "AaaB 155  ", {24, 21, 28, 51}},
+            {"5961295478", 52, "C8",         { 7, 20, 45, 46}},
+            {"6282224535", 67, "555439",     {14, 57, 58, 28}},
+            {"6279438541", 67, "AaaB 155",   {24, 21, 28, 51}},
             {"6243289421", 67, "CAM Num 20", { 1, 27, 61, 45}},
-            {"6252123970", 67, "12AA12bb  ", {14, 32,  3, 11}}
+            {"6252123970", 67, "12AA12bb",   {14, 32,  3, 11}}
         };
 
         for (int idx = 0; idx < 12; ++idx) {
@@ -159,11 +159,16 @@ int run_auspost_tests() {
             if (tc.total_bars == 37) {
                 bars.push_back(val_to_bar(3));
             } else {
-                const int max_c = (tc.total_bars == 52) ? 5 : 10;
-                for (int c = 0; c < max_c; ++c) {
+                const int cust_bars = (tc.total_bars == 52) ? 16 : 31;
+                int written = 0;
+                for (int c = 0; tc.cust[c] != '\0'; ++c) {
                     push_sym(c_val(tc.cust[c]), bars);
+                    written += 3;
                 }
-                bars.push_back(val_to_bar(3));
+                while (written < cust_bars) {
+                    bars.push_back(val_to_bar(3));
+                    ++written;
+                }
             }
             for (int k = 0; k < 4; ++k) push_sym(tc.p[k], bars);
             bars.push_back(val_to_bar(3));

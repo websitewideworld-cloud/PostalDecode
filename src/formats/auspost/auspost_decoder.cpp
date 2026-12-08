@@ -255,6 +255,7 @@ AusPostDecodeResult decode_auspost_bars(const std::vector<PostalBarState>& bars)
             int b1 = bar_to_val(corrected_bars[cust_start + c * 3 + 1]);
             int b2 = bar_to_val(corrected_bars[cust_start + c * 3 + 2]);
             if (b0 < 0 || b1 < 0 || b2 < 0) break;
+            if (b0 == 3 && b1 == 3 && b2 == 3) break; // Filler triple
             payload.push_back(kCTable[b0 * 16 + b1 * 4 + b2]);
         }
     }
