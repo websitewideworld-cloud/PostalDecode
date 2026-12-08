@@ -19,6 +19,7 @@ set(POSTALDECODE_SOURCES
     src/image/grayscale.cpp
     src/detection/locator.cpp
     src/classification/two_state.cpp
+    src/classification/four_state.cpp
     src/validation/checksum.cpp
     src/formats/postnet/postnet_decoder.cpp
     src/formats/planet/planet_decoder.cpp
@@ -68,6 +69,7 @@ if(POSTALDECODE_BUILD_TESTS)
         tests/unit/test_main.cpp
         tests/unit/test_postnet.cpp
         tests/unit/test_planet.cpp
+        tests/unit/test_four_state.cpp
         tests/integration/test_pipeline.cpp
         tests/false_positives/test_false_positives.cpp
     )
