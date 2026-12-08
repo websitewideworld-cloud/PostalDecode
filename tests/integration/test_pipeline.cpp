@@ -145,6 +145,21 @@ int run_pipeline_tests() {
         auto rot = rotate_gray_90(img, w, h, rw, rh);
         PostalResultList results{};
         PostalStatus st = postal_decode_gray(ctx1, rot.data(), rw, rh, rw, nullptr, &results);
+        std::cout << "[DIAG 90-deg] orig=(" << w << "x" << h << ", stride=" << w << ")"
+                  << " rot=(" << rw << "x" << rh << ", stride=" << rw << ")"
+                  << " status=" << static_cast<int>(st)
+                  << " count=" << results.count << "\n";
+        bool found_expected = false;
+        for (int32_t i = 0; i < results.count; ++i) {
+            std::cout << "[DIAG 90-deg]   result[" << i << "]: format=" << static_cast<int>(results.results[i].format)
+                      << " payload=\"" << results.results[i].payload << "\""
+                      << " check_valid=" << results.results[i].check_digit_valid
+                      << " orient=" << results.results[i].orientation_deg << "\n";
+            if (std::strcmp(results.results[i].payload, "902101234") == 0) {
+                found_expected = true;
+            }
+        }
+        std::cout << "[DIAG 90-deg] found_expected=" << (found_expected ? "true" : "false") << "\n";
         if (st != POSTAL_OK || results.count != 1 || std::strcmp(results.results[0].payload, "902101234") != 0) {
             std::cerr << "[FAIL] Pipeline POSTNET 90-degree rotation\n";
             ++failures;
