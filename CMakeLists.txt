@@ -65,6 +65,7 @@ endif()
 if(POSTALDECODE_BUILD_STATIC)
     add_library(postaldecode_static STATIC ${POSTALDECODE_SOURCES})
     target_compile_definitions(postaldecode_static PUBLIC POSTALDECODE_STATIC)
+    set_target_properties(postaldecode_static PROPERTIES POSITION_INDEPENDENT_CODE ON)
     postaldecode_configure_target(postaldecode_static)
 endif()
 

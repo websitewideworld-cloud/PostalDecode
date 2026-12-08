@@ -91,10 +91,14 @@ jobs:
           mkdir -p /tmp/consumer/src
           cat << 'EOF' > /tmp/consumer/CMakeLists.txt
           cmake_minimum_required(VERSION 3.16)
-          project(ConsumerTest LANGUAGES C)
+          project(ConsumerTest LANGUAGES C CXX)
           find_package(PostalDecode CONFIG REQUIRED)
-          add_executable(consumer src/main.c)
-          target_link_libraries(consumer PRIVATE PostalDecode::postaldecode_static)
+          add_executable(consumer_shared src/main.c)
+          target_link_libraries(consumer_shared PRIVATE PostalDecode::postaldecode)
+          add_executable(consumer_static src/main.c)
+          set_source_files_properties(src/main.c PROPERTIES LANGUAGE C)
+          set_target_properties(consumer_static PROPERTIES LINKER_LANGUAGE CXX)
+          target_link_libraries(consumer_static PRIVATE PostalDecode::postaldecode_static)
           EOF
           cat << 'EOF' > /tmp/consumer/src/main.c
           #include <postaldecode/postaldecode.h>
@@ -109,4 +113,5 @@ jobs:
           EOF
           cmake -S /tmp/consumer -B /tmp/consumer/build -DCMAKE_PREFIX_PATH=/tmp/postaldecode-stage
           cmake --build /tmp/consumer/build
-          /tmp/consumer/build/consumer
+          LD_LIBRARY_PATH=/tmp/postaldecode-stage/lib /tmp/consumer/build/consumer_shared
+          /tmp/consumer/build/consumer_static
