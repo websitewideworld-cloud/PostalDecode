@@ -196,17 +196,42 @@ AusPostDecodeResult decode_auspost_bars(const std::vector<PostalBarState>& bars)
         corrected_bars[2 + i * 3 + 2] = val_to_bar(symbols[i] & 3);
     }
 
-    // Decode FCC (bars[2..5], 2 digits) and DPID (bars[6..21], 8 digits) using N-table
+    // Decode FCC (bars[2..5], 2 digits) and DPID (bars[6..21], 8 digits) using official N-table:
+    // 0->00, 1->01, 2->02, 3->10, 4->11, 5->12, 6->20, 7->21, 8->22, 9->30
     auto decode_n_digit = [&](size_t offset, char& out) -> bool {
         int b0 = bar_to_val(corrected_bars[offset]);
         int b1 = bar_to_val(corrected_bars[offset + 1]);
         if (b0 < 0 || b1 < 0) return false;
         int v = b0 * 4 + b1;
-        // AusPost N-table: 00->0, 01->1, 02->2, 03->3, 10->4, 11->5, 12->6, 13->7, 20->8, 21->9
-        static constexpr int kNMap[16] = {0,1,2,3, 4,5,6,7, 8,9,-1,-1, -1,-1,-1,-1};
+        static constexpr int kNMap[16] = {
+            0,  1,  2, -1,
+            3,  4,  5, -1,
+            6,  7,  8, -1,
+            9, -1, -1, -1
+        };
         if (kNMap[v] < 0) return false;
         out = static_cast<char>('0' + kNMap[v]);
         return true;
+    };
+
+    // Official 64-entry C Encoding Table (Customer Barcoding Technical Specifications, p. 11)
+    static constexpr char kCTable[64] = {
+        'A', 'B', 'C', ' ',
+        'D', 'E', 'F', '#',
+        'G', 'H', 'I', 'a',
+        'b', 'c', 'd', 'e',
+        'J', 'K', 'L', 'f',
+        'M', 'N', 'O', 'g',
+        'P', 'Q', 'R', 'h',
+        'i', 'j', 'k', 'l',
+        'S', 'T', 'U', 'm',
+        'V', 'W', 'X', 'n',
+        'Y', 'Z', '0', 'o',
+        'p', 'q', 'r', 's',
+        '1', '2', '3', 't',
+        '4', '5', '6', 'u',
+        '7', '8', '9', 'v',
+        'w', 'x', 'y', 'z'
     };
 
     std::string payload;
@@ -220,21 +245,17 @@ AusPostDecodeResult decode_auspost_bars(const std::vector<PostalBarState>& bars)
         payload.push_back(d);
     }
 
-    // Customer Information field for 52-bar (16 bars) and 67-bar (31 bars)
+    // Customer Information field for 52-bar (16 bars = 5 C-table chars + 1 filler)
+    // and 67-bar (31 bars = 10 C-table chars + 1 filler)
     if (corrected_bars.size() == 52 || corrected_bars.size() == 67) {
         const size_t cust_start = 22;
-        const size_t cust_bars = (corrected_bars.size() == 52) ? 16 : 31;
-        for (size_t pos = 0; pos + 1 < cust_bars; pos += 2) {
-            if (bar_to_val(corrected_bars[cust_start + pos]) == 3 &&
-                bar_to_val(corrected_bars[cust_start + pos + 1]) == 3) {
-                break; // Filler bars
-            }
-            char d = '0';
-            if (decode_n_digit(cust_start + pos, d)) {
-                payload.push_back(d);
-            } else {
-                break;
-            }
+        const size_t max_chars = (corrected_bars.size() == 52) ? 5 : 10;
+        for (size_t c = 0; c < max_chars; ++c) {
+            int b0 = bar_to_val(corrected_bars[cust_start + c * 3]);
+            int b1 = bar_to_val(corrected_bars[cust_start + c * 3 + 1]);
+            int b2 = bar_to_val(corrected_bars[cust_start + c * 3 + 2]);
+            if (b0 < 0 || b1 < 0 || b2 < 0) break;
+            payload.push_back(kCTable[b0 * 16 + b1 * 4 + b2]);
         }
     }
 

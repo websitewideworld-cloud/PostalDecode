@@ -104,5 +104,37 @@ int run_auspost_tests() {
         }
     }
 
+    // 6. Official Table 5 (A Guide to Printing the 4-State Barcode, p. 9)
+    //    37-bar FCC=11 DPID=39987520 -> RS parity {50, 25, 52, 50}
+    {
+        auto push_n = [&](int digit, std::vector<PostalBarState>& out) {
+            static const int kN[10][2] = {
+                {0,0},{0,1},{0,2},{1,0},{1,1},{1,2},{2,0},{2,1},{2,2},{3,0}
+            };
+            out.push_back(val_to_bar(kN[digit][0]));
+            out.push_back(val_to_bar(kN[digit][1]));
+        };
+        auto push_sym = [&](int sym, std::vector<PostalBarState>& out) {
+            out.push_back(val_to_bar((sym >> 4) & 3));
+            out.push_back(val_to_bar((sym >> 2) & 3));
+            out.push_back(val_to_bar(sym & 3));
+        };
+        std::vector<PostalBarState> bars;
+        bars.push_back(val_to_bar(1));
+        bars.push_back(val_to_bar(3));
+        const char* fcc_dpid = "1139987520";
+        for (int i = 0; i < 10; ++i) push_n(fcc_dpid[i] - '0', bars);
+        bars.push_back(val_to_bar(3)); // 21st bar filler
+        const int parity[4] = {50, 25, 52, 50};
+        for (int p : parity) push_sym(p, bars);
+        bars.push_back(val_to_bar(3));
+        bars.push_back(val_to_bar(1));
+        auto res = decode_auspost_bars(bars);
+        if (res.status != POSTAL_OK || res.payload != "1139987520" || !res.check_digit_valid) {
+            std::cerr << "[FAIL] AusPost Official Table 5 37-bar (1139987520)\n";
+            ++failures;
+        }
+    }
+
     return failures;
 }
