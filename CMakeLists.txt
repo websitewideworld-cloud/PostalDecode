@@ -24,6 +24,7 @@ set(POSTALDECODE_SOURCES
     src/formats/postnet/postnet_decoder.cpp
     src/formats/planet/planet_decoder.cpp
     src/formats/rm4scc/rm4scc_decoder.cpp
+    src/formats/kix/kix_decoder.cpp
 )
 
 function(postaldecode_configure_target target)
@@ -78,6 +79,7 @@ if(POSTALDECODE_BUILD_TESTS)
         ${POSTALDECODE_SHARED_TEST_SOURCES}
         tests/unit/test_four_state.cpp
         tests/unit/test_rm4scc.cpp
+        tests/unit/test_kix.cpp
     )
 
     if(TARGET postaldecode_static)

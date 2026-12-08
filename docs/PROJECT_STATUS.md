@@ -14,8 +14,7 @@
 - **Phase 1**: Foundation, C API, POSTNET, and PLANET — Complete (verified passing on CI at commit `9d90a57`).
 - **Phase 2A**: Shared four-state classification infrastructure — Complete (verified passing on CI at commit `e0c427e`, Run `48023964689`).
 
-## Current Implementation Status
-- **Phase 2B** (Royal Mail RM4SCC): Implemented in `src/formats/rm4scc/rm4scc_decoder.hpp` / `src/formats/rm4scc/rm4scc_decoder.cpp` with unit tests in `tests/unit/test_rm4scc.cpp`. Pending CI verification.
+- **Phase 2B**: Royal Mail RM4SCC — Complete (verified passing on CI at commit `a1e08ff`, Run `48025154073`).
 
 ## Known CI Failures
 - None.
