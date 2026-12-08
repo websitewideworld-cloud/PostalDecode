@@ -2,7 +2,9 @@
 
 int run_postnet_tests();
 int run_planet_tests();
+#ifndef POSTALDECODE_SHARED
 int run_four_state_tests();
+#endif
 int run_pipeline_tests();
 int run_false_positive_tests();
 
@@ -10,7 +12,9 @@ int main() {
     int failures = 0;
     failures += run_postnet_tests();
     failures += run_planet_tests();
+#ifndef POSTALDECODE_SHARED
     failures += run_four_state_tests();
+#endif
     failures += run_pipeline_tests();
     failures += run_false_positive_tests();
 

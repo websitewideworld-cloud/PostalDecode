@@ -65,13 +65,17 @@ endif()
 
 if(POSTALDECODE_BUILD_TESTS)
     enable_testing()
-    set(POSTALDECODE_TEST_SOURCES
+    set(POSTALDECODE_SHARED_TEST_SOURCES
         tests/unit/test_main.cpp
         tests/unit/test_postnet.cpp
         tests/unit/test_planet.cpp
-        tests/unit/test_four_state.cpp
         tests/integration/test_pipeline.cpp
         tests/false_positives/test_false_positives.cpp
+    )
+
+    set(POSTALDECODE_TEST_SOURCES
+        ${POSTALDECODE_SHARED_TEST_SOURCES}
+        tests/unit/test_four_state.cpp
     )
 
     if(TARGET postaldecode_static)
@@ -91,7 +95,7 @@ if(POSTALDECODE_BUILD_TESTS)
     endif()
 
     if(TARGET postaldecode)
-        add_executable(postaldecode_tests_shared ${POSTALDECODE_TEST_SOURCES})
+        add_executable(postaldecode_tests_shared ${POSTALDECODE_SHARED_TEST_SOURCES})
         target_link_libraries(postaldecode_tests_shared PRIVATE postaldecode)
         target_include_directories(postaldecode_tests_shared PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
         if(MSVC)
