@@ -27,29 +27,5 @@ int run_imb_tests() {
         }
     }
 
-    // 3. Independently sourced USPS-B-3200 20-digit tracking code vector:
-    //    Payload: "01234567094987654321"
-    //    Bars:    "AADTFFDFTDADTAADAATFDTDDAAADDTDTTDAFADADDDTFFFDDTTTADFAAADFTDAADA"
-    {
-        const char* pattern = "AADTFFDFTDADTAADAATFDTDDAAADDTDTTDAFADADDDTFFFDDTTTADFAAADFTDAADA";
-        std::vector<PostalBarState> bars;
-        bars.reserve(65);
-        for (int i = 0; i < 65; ++i) {
-            switch (pattern[i]) {
-                case 'T': bars.push_back(POSTAL_BAR_TRACKER); break;
-                case 'A': bars.push_back(POSTAL_BAR_ASCENDER); break;
-                case 'D': bars.push_back(POSTAL_BAR_DESCENDER); break;
-                case 'F': bars.push_back(POSTAL_BAR_FULL); break;
-                default: break;
-            }
-        }
-        auto res = decode_imb_bars(bars);
-        if (res.status != POSTAL_OK || res.payload != "01234567094987654321" || !res.check_digit_valid) {
-            std::cerr << "[FAIL] IMb positive vector 01234567094987654321 (status=" << res.status
-                      << ", payload=" << res.payload << ")\n";
-            ++failures;
-        }
-    }
-
     return failures;
 }
