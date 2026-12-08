@@ -28,8 +28,8 @@ int run_auspost_tests() {
         for (int i = 0; i < 33; ++i) {
             bars.push_back(val_to_bar(0));
         }
-        bars.push_back(val_to_bar(3));
         bars.push_back(val_to_bar(1));
+        bars.push_back(val_to_bar(3));
         auto res = decode_auspost_bars(bars);
         if (res.status != POSTAL_OK || !res.check_digit_valid) {
             std::cerr << "[FAIL] AusPost valid 37-bar decode\n";
@@ -56,8 +56,8 @@ int run_auspost_tests() {
             bars.push_back(val_to_bar(0));
         }
         bars[2] = val_to_bar(1); // Corrupt symbol 0
-        bars.push_back(val_to_bar(3));
         bars.push_back(val_to_bar(1));
+        bars.push_back(val_to_bar(3));
         auto res = decode_auspost_bars(bars);
         if (res.status != POSTAL_OK || res.payload != "0000000000" || !res.check_digit_valid) {
             std::cerr << "[FAIL] AusPost 1-symbol RS error correction\n";
@@ -75,8 +75,8 @@ int run_auspost_tests() {
         }
         bars[2] = val_to_bar(1); // Corrupt symbol 0
         bars[5] = val_to_bar(2); // Corrupt symbol 1
-        bars.push_back(val_to_bar(3));
         bars.push_back(val_to_bar(1));
+        bars.push_back(val_to_bar(3));
         auto res = decode_auspost_bars(bars);
         if (res.status != POSTAL_OK || res.payload != "0000000000" || !res.check_digit_valid) {
             std::cerr << "[FAIL] AusPost 2-symbol RS error correction\n";
@@ -95,8 +95,8 @@ int run_auspost_tests() {
         bars[2] = val_to_bar(1); // Corrupt symbol 0
         bars[5] = val_to_bar(2); // Corrupt symbol 1
         bars[8] = val_to_bar(3); // Corrupt symbol 2
-        bars.push_back(val_to_bar(3));
         bars.push_back(val_to_bar(1));
+        bars.push_back(val_to_bar(3));
         auto res = decode_auspost_bars(bars);
         if (res.status != POSTAL_ERR_CHECKSUM_FAILED) {
             std::cerr << "[FAIL] AusPost 3-symbol uncorrectable RS rejection\n";
@@ -171,8 +171,8 @@ int run_auspost_tests() {
                 }
             }
             for (int k = 0; k < 4; ++k) push_sym(tc.p[k], bars);
-            bars.push_back(val_to_bar(3));
             bars.push_back(val_to_bar(1));
+            bars.push_back(val_to_bar(3));
 
             auto res = decode_auspost_bars(bars);
             std::string expected = std::string(tc.fcc_dpid) + tc.cust;
@@ -191,13 +191,48 @@ int run_auspost_tests() {
         for (int i = 0; i < 20; ++i) bars.push_back(val_to_bar(0)); // FCC=00, DPID=00000000
         for (int i = 0; i < 16; ++i) bars.push_back(val_to_bar(3)); // 5x 'z' (333) + filler 3
         for (int i = 0; i < 12; ++i) bars.push_back(val_to_bar(0));
-        bars.push_back(val_to_bar(3));
         bars.push_back(val_to_bar(1));
+        bars.push_back(val_to_bar(3));
         auto res = decode_auspost_bars(bars);
         // Note: all-3s has non-zero RS parity, so check_digit_valid is false (RS fails),
         // which is expected; this test verifies RS rejects unencoded 'zzzzz' with 0 parity.
         if (res.status != POSTAL_ERR_CHECKSUM_FAILED) {
             std::cerr << "[FAIL] AusPost unencoded zzzzz RS rejection\n";
+            ++failures;
+        }
+    }
+
+    // 8. Downloaded 52-bar Australia Post sequence (official AT stop bars)
+    {
+        const char* seq = "ATADTFADDFAAAFTFFAFAFAFFFFFAFFFFFTTDDTTAFADAFFFTTAAT";
+        std::vector<PostalBarState> bars;
+        for (const char* p = seq; *p != '\0'; ++p) {
+            if (*p == 'F') bars.push_back(POSTAL_BAR_FULL);
+            else if (*p == 'A') bars.push_back(POSTAL_BAR_ASCENDER);
+            else if (*p == 'D') bars.push_back(POSTAL_BAR_DESCENDER);
+            else bars.push_back(POSTAL_BAR_TRACKER);
+        }
+        auto res = decode_auspost_bars(bars);
+        if (res.status != POSTAL_OK || !res.check_digit_valid || res.payload != "5956439111ABA 9") {
+            std::cerr << "[FAIL] AusPost 52-bar downloaded sequence decode (got '"
+                      << res.payload << "', status=" << res.status << ")\n";
+            ++failures;
+        }
+    }
+
+    // 9. Invalid stop pattern (TA) must be rejected
+    {
+        std::vector<PostalBarState> bars;
+        bars.push_back(val_to_bar(1));
+        bars.push_back(val_to_bar(3));
+        for (int i = 0; i < 33; ++i) {
+            bars.push_back(val_to_bar(0));
+        }
+        bars.push_back(val_to_bar(3));
+        bars.push_back(val_to_bar(1));
+        auto res = decode_auspost_bars(bars);
+        if (res.status != POSTAL_ERR_INVALID_FORMAT) {
+            std::cerr << "[FAIL] AusPost invalid TA stop-bar rejection\n";
             ++failures;
         }
     }

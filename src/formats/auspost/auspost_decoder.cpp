@@ -144,10 +144,9 @@ AusPostDecodeResult decode_auspost_bars(const std::vector<PostalBarState>& bars)
         return result;
     }
 
-    // Start: (1, 3) -> ASCENDER, TRACKER; Stop: (3, 1) -> TRACKER, ASCENDER
-    // (or FULL/TRACKER depending on convention; accept valid 1,3 / 3,1)
+    // Start: (1, 3) -> ASCENDER, TRACKER; Stop: (1, 3) -> ASCENDER, TRACKER
     if (bar_to_val(bars[0]) != 1 || bar_to_val(bars[1]) != 3 ||
-        bar_to_val(bars[bars.size() - 2]) != 3 || bar_to_val(bars[bars.size() - 1]) != 1) {
+        bar_to_val(bars[bars.size() - 2]) != 1 || bar_to_val(bars[bars.size() - 1]) != 3) {
         result.status = POSTAL_ERR_INVALID_FORMAT;
         return result;
     }
