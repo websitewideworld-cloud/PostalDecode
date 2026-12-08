@@ -77,8 +77,9 @@ const std::array<uint16_t, 1365>& get_codeword_table() {
 
 int find_codeword(uint16_t bits) {
     const auto& table = get_codeword_table();
+    const uint16_t inv = static_cast<uint16_t>((~bits) & 0x1FFFU);
     for (int i = 0; i < 1365; ++i) {
-        if (table[i] == bits) return i;
+        if (table[i] == bits || table[i] == inv) return i;
     }
     return -1;
 }
