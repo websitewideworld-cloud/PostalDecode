@@ -1,0 +1,120 @@
+#include "formats/japan_post/japan_post_decoder.hpp"
+
+namespace postaldecode {
+namespace formats {
+namespace japan_post {
+
+namespace {
+
+// Japan Post 3-bar encoding table for values 0..18:
+// State 1 = FULL, State 2 = ASCENDER, State 3 = DESCENDER, State 4 = TRACKER
+struct BarTriplet {
+    PostalBarState b[3];
+};
+
+constexpr BarTriplet kJapanPostTable[19] = {
+    {{POSTAL_BAR_FULL,      POSTAL_BAR_TRACKER,   POSTAL_BAR_TRACKER}},   // 0:  '0' (1,4,4)
+    {{POSTAL_BAR_FULL,      POSTAL_BAR_ASCENDER,  POSTAL_BAR_DESCENDER}}, // 1:  '1' (1,2,3)
+    {{POSTAL_BAR_FULL,      POSTAL_BAR_DESCENDER, POSTAL_BAR_ASCENDER}},  // 2:  '2' (1,3,2)
+    {{POSTAL_BAR_ASCENDER,  POSTAL_BAR_FULL,      POSTAL_BAR_DESCENDER}}, // 3:  '3' (2,1,3)
+    {{POSTAL_BAR_DESCENDER, POSTAL_BAR_FULL,      POSTAL_BAR_ASCENDER}},  // 4:  '4' (3,1,2)
+    {{POSTAL_BAR_ASCENDER,  POSTAL_BAR_DESCENDER, POSTAL_BAR_FULL}},      // 5:  '5' (2,3,1)
+    {{POSTAL_BAR_DESCENDER, POSTAL_BAR_ASCENDER,  POSTAL_BAR_FULL}},      // 6:  '6' (3,2,1)
+    {{POSTAL_BAR_TRACKER,   POSTAL_BAR_FULL,      POSTAL_BAR_TRACKER}},   // 7:  '7' (4,1,4)
+    {{POSTAL_BAR_TRACKER,   POSTAL_BAR_TRACKER,   POSTAL_BAR_FULL}},      // 8:  '8' (4,4,1)
+    {{POSTAL_BAR_FULL,      POSTAL_BAR_FULL,      POSTAL_BAR_TRACKER}},   // 9:  '9' (1,1,4)
+    {{POSTAL_BAR_TRACKER,   POSTAL_BAR_FULL,      POSTAL_BAR_FULL}},      // 10: '-' (4,1,1)
+    {{POSTAL_BAR_ASCENDER,  POSTAL_BAR_TRACKER,   POSTAL_BAR_FULL}},      // 11: CC1 (2,4,1)
+    {{POSTAL_BAR_FULL,      POSTAL_BAR_TRACKER,   POSTAL_BAR_ASCENDER}},  // 12: CC2 (1,4,2)
+    {{POSTAL_BAR_DESCENDER, POSTAL_BAR_TRACKER,   POSTAL_BAR_FULL}},      // 13: CC3 (3,4,1)
+    {{POSTAL_BAR_FULL,      POSTAL_BAR_TRACKER,   POSTAL_BAR_DESCENDER}}, // 14: CC4 (1,4,3)
+    {{POSTAL_BAR_TRACKER,   POSTAL_BAR_ASCENDER,  POSTAL_BAR_FULL}},      // 15: CC5 (4,2,1)
+    {{POSTAL_BAR_TRACKER,   POSTAL_BAR_DESCENDER, POSTAL_BAR_FULL}},      // 16: CC6 (4,3,1)
+    {{POSTAL_BAR_FULL,      POSTAL_BAR_ASCENDER,  POSTAL_BAR_TRACKER}},   // 17: CC7 (1,2,4)
+    {{POSTAL_BAR_FULL,      POSTAL_BAR_DESCENDER, POSTAL_BAR_TRACKER}}    // 18: CC8 (1,3,4)
+};
+
+int decode_triplet(const PostalBarState* b) {
+    for (int v = 0; v < 19; ++v) {
+        if (kJapanPostTable[v].b[0] == b[0] &&
+            kJapanPostTable[v].b[1] == b[1] &&
+            kJapanPostTable[v].b[2] == b[2]) {
+            return v;
+        }
+    }
+    return -1;
+}
+
+} // namespace
+
+JapanPostDecodeResult decode_japan_post_bars(const std::vector<PostalBarState>& bars) {
+    JapanPostDecodeResult result;
+
+    if (bars.size() != 67) {
+        result.status = POSTAL_ERR_INVALID_FORMAT;
+        return result;
+    }
+
+    // Start: FULL, DESCENDER (1, 3); Stop: DESCENDER, FULL (3, 1)
+    if (bars[0] != POSTAL_BAR_FULL || bars[1] != POSTAL_BAR_DESCENDER ||
+        bars[65] != POSTAL_BAR_DESCENDER || bars[66] != POSTAL_BAR_FULL) {
+        result.status = POSTAL_ERR_INVALID_FORMAT;
+        return result;
+    }
+
+    int values[21] = {};
+    int sum = 0;
+    for (int i = 0; i < 20; ++i) {
+        int v = decode_triplet(&bars[2 + i * 3]);
+        if (v < 0) {
+            result.status = POSTAL_ERR_INVALID_FORMAT;
+            return result;
+        }
+        values[i] = v;
+        sum += v;
+    }
+
+    values[20] = decode_triplet(&bars[62]);
+    if (values[20] < 0) {
+        result.status = POSTAL_ERR_INVALID_FORMAT;
+        return result;
+    }
+
+    if (((sum + values[20]) % 19) != 0) {
+        result.status = POSTAL_ERR_CHECKSUM_FAILED;
+        return result;
+    }
+
+    std::string payload;
+    payload.reserve(20);
+    for (int i = 0; i < 20; ++i) {
+        int v = values[i];
+        if (v >= 0 && v <= 9) {
+            payload.push_back(static_cast<char>('0' + v));
+        } else if (v == 10) {
+            payload.push_back('-');
+        } else if (v == 11 && i + 1 < 20 && values[i + 1] <= 9) {
+            payload.push_back(static_cast<char>('A' + values[++i]));
+        } else if (v == 12 && i + 1 < 20 && values[i + 1] <= 9) {
+            payload.push_back(static_cast<char>('K' + values[++i]));
+        } else if (v == 13 && i + 1 < 20 && values[i + 1] <= 5) {
+            payload.push_back(static_cast<char>('U' + values[++i]));
+        } else if (v == 14) {
+            // CC4: padding character — stop or skip
+            break;
+        } else {
+            result.status = POSTAL_ERR_INVALID_FORMAT;
+            return result;
+        }
+    }
+
+    result.status = POSTAL_OK;
+    result.payload = std::move(payload);
+    result.check_digit_valid = true;
+    result.confidence = 1.0f;
+    return result;
+}
+
+} // namespace japan_post
+} // namespace formats
+} // namespace postaldecode

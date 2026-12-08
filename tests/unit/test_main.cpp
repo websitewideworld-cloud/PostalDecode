@@ -6,6 +6,8 @@ int run_planet_tests();
 int run_four_state_tests();
 int run_rm4scc_tests();
 int run_kix_tests();
+int run_japan_post_tests();
+int run_imb_tests();
 #endif
 int run_pipeline_tests();
 int run_false_positive_tests();
@@ -18,6 +20,8 @@ int main() {
     failures += run_four_state_tests();
     failures += run_rm4scc_tests();
     failures += run_kix_tests();
+    failures += run_japan_post_tests();
+    failures += run_imb_tests();
 #endif
     failures += run_pipeline_tests();
     failures += run_false_positive_tests();
