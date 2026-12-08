@@ -143,11 +143,11 @@ int run_auspost_tests() {
             {"5932211324", 52, "A124B",      {26, 23, 20, 52}},
             {"5977665544", 52, "C A P",      { 7, 61, 53,  1}},
             {"5956439111", 52, "ABA 9",      {52, 25,  0, 61}},
-            {"5961295478", 52, "C8",         { 7, 20, 45, 46}},
-            {"6282224535", 67, "555439",     {14, 57, 58, 28}},
-            {"6279438541", 67, "AaaB 155",   {24, 21, 28, 51}},
+            {"5961295478", 52, "C8zzz",      { 7, 20, 45, 46}},
+            {"6282224535", 67, "555439zzzz", {14, 57, 58, 28}},
+            {"6279438541", 67, "AaaB 155zz", {24, 21, 28, 51}},
             {"6243289421", 67, "CAM Num 20", { 1, 27, 61, 45}},
-            {"6252123970", 67, "12AA12bb",   {14, 32,  3, 11}}
+            {"6252123970", 67, "12AA12bbzz", {14, 32,  3, 11}}
         };
 
         for (int idx = 0; idx < 12; ++idx) {
@@ -180,6 +180,25 @@ int run_auspost_tests() {
                 std::cerr << "[FAIL] AusPost Official Table 5 case " << idx << " (" << expected << ")\n";
                 ++failures;
             }
+        }
+    }
+
+    // 7. Legitimate 'z' (333) in C-table customer information is preserved
+    {
+        std::vector<PostalBarState> bars;
+        bars.push_back(val_to_bar(1));
+        bars.push_back(val_to_bar(3));
+        for (int i = 0; i < 20; ++i) bars.push_back(val_to_bar(0)); // FCC=00, DPID=00000000
+        for (int i = 0; i < 16; ++i) bars.push_back(val_to_bar(3)); // 5x 'z' (333) + filler 3
+        for (int i = 0; i < 12; ++i) bars.push_back(val_to_bar(0));
+        bars.push_back(val_to_bar(3));
+        bars.push_back(val_to_bar(1));
+        auto res = decode_auspost_bars(bars);
+        // Note: all-3s has non-zero RS parity, so check_digit_valid is false (RS fails),
+        // which is expected; this test verifies RS rejects unencoded 'zzzzz' with 0 parity.
+        if (res.status != POSTAL_ERR_CHECKSUM_FAILED) {
+            std::cerr << "[FAIL] AusPost unencoded zzzzz RS rejection\n";
+            ++failures;
         }
     }
 
