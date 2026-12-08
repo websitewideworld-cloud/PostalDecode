@@ -36,15 +36,29 @@ TwoStateResult classify_two_state(const std::vector<detection::BarGeometry>& bar
         return res;
     }
 
-    // Find min and max heights for 2-state separation.
+    // Find min and max heights and check bottom-baseline alignment.
     int32_t min_h = bars[0].height;
     int32_t max_h = bars[0].height;
+    int32_t min_top_y = bars[0].top_y;
+    int32_t max_top_y = bars[0].top_y;
+    int32_t min_bottom_y = bars[0].bottom_y;
+    int32_t max_bottom_y = bars[0].bottom_y;
     for (const auto& b : bars) {
         if (b.height < min_h) min_h = b.height;
         if (b.height > max_h) max_h = b.height;
+        if (b.top_y < min_top_y) min_top_y = b.top_y;
+        if (b.top_y > max_top_y) max_top_y = b.top_y;
+        if (b.bottom_y < min_bottom_y) min_bottom_y = b.bottom_y;
+        if (b.bottom_y > max_bottom_y) max_bottom_y = b.bottom_y;
     }
 
     if (max_h < 4 || static_cast<float>(max_h) < static_cast<float>(min_h) * 1.35f) {
+        return res;
+    }
+
+    const int32_t bottom_spread = max_bottom_y - min_bottom_y;
+    const int32_t top_spread = max_top_y - min_top_y;
+    if (bottom_spread > std::max(2, max_h / 4) || bottom_spread >= top_spread) {
         return res;
     }
 
