@@ -84,3 +84,29 @@ jobs:
           ASAN_OPTIONS: detect_leaks=1
           UBSAN_OPTIONS: print_stacktrace=1
         run: ctest --test-dir build-san --output-on-failure
+
+      - name: Test CMake install and downstream consumer
+        run: |
+          cmake --install build-release --prefix /tmp/postaldecode-stage
+          mkdir -p /tmp/consumer/src
+          cat << 'EOF' > /tmp/consumer/CMakeLists.txt
+          cmake_minimum_required(VERSION 3.16)
+          project(ConsumerTest LANGUAGES C)
+          find_package(PostalDecode CONFIG REQUIRED)
+          add_executable(consumer src/main.c)
+          target_link_libraries(consumer PRIVATE PostalDecode::postaldecode_static)
+          EOF
+          cat << 'EOF' > /tmp/consumer/src/main.c
+          #include <postaldecode/postaldecode.h>
+          #include <stdio.h>
+          int main(void) {
+              PostalContext* ctx = postal_create();
+              if (!ctx) return 1;
+              printf("PostalDecode version: %s\n", postal_version());
+              postal_destroy(ctx);
+              return 0;
+          }
+          EOF
+          cmake -S /tmp/consumer -B /tmp/consumer/build -DCMAKE_PREFIX_PATH=/tmp/postaldecode-stage
+          cmake --build /tmp/consumer/build
+          /tmp/consumer/build/consumer

@@ -102,6 +102,12 @@ PostalStatus decode_bars_internal(
         if (st == POSTAL_OK) return POSTAL_OK;
         st = decode_bars_internal(POSTAL_FORMAT_RM4SCC, bars, bar_count, out_result);
         if (st == POSTAL_OK) return POSTAL_OK;
+        st = decode_bars_internal(POSTAL_FORMAT_JAPAN_POST, bars, bar_count, out_result);
+        if (st == POSTAL_OK) return POSTAL_OK;
+        st = decode_bars_internal(POSTAL_FORMAT_IMB, bars, bar_count, out_result);
+        if (st == POSTAL_OK) return POSTAL_OK;
+        st = decode_bars_internal(POSTAL_FORMAT_AUSPOST, bars, bar_count, out_result);
+        if (st == POSTAL_OK) return POSTAL_OK;
         return decode_bars_internal(POSTAL_FORMAT_KIX, bars, bar_count, out_result);
     }
     return POSTAL_ERR_UNSUPPORTED_FORMAT;
@@ -183,7 +189,10 @@ POSTAL_API PostalStatus POSTAL_CALL postal_decode_gray(
             target_format != POSTAL_FORMAT_POSTNET &&
             target_format != POSTAL_FORMAT_PLANET &&
             target_format != POSTAL_FORMAT_RM4SCC &&
-            target_format != POSTAL_FORMAT_KIX) {
+            target_format != POSTAL_FORMAT_KIX &&
+            target_format != POSTAL_FORMAT_JAPAN_POST &&
+            target_format != POSTAL_FORMAT_IMB &&
+            target_format != POSTAL_FORMAT_AUSPOST) {
             return POSTAL_ERR_UNSUPPORTED_FORMAT;
         }
 
@@ -237,33 +246,18 @@ POSTAL_API PostalStatus POSTAL_CALL postal_decode_gray(
                 if (st != POSTAL_OK &&
                     (target_format == POSTAL_FORMAT_AUTO ||
                      target_format == POSTAL_FORMAT_RM4SCC ||
-                     target_format == POSTAL_FORMAT_KIX)) {
+                     target_format == POSTAL_FORMAT_KIX ||
+                     target_format == POSTAL_FORMAT_JAPAN_POST ||
+                     target_format == POSTAL_FORMAT_IMB ||
+                     target_format == POSTAL_FORMAT_AUSPOST)) {
                     auto four = postaldecode::classification::classify_four_state(band.bars);
                     if (four.valid) {
-                        PostalFormat four_fmt = target_format;
-                        if (four_fmt == POSTAL_FORMAT_AUTO) {
-                            st = decode_bars_internal(
-                                POSTAL_FORMAT_RM4SCC,
-                                four.states.data(),
-                                static_cast<int32_t>(four.states.size()),
-                                &res
-                            );
-                            if (st != POSTAL_OK) {
-                                st = decode_bars_internal(
-                                    POSTAL_FORMAT_KIX,
-                                    four.states.data(),
-                                    static_cast<int32_t>(four.states.size()),
-                                    &res
-                                );
-                            }
-                        } else {
-                            st = decode_bars_internal(
-                                four_fmt,
-                                four.states.data(),
-                                static_cast<int32_t>(four.states.size()),
-                                &res
-                            );
-                        }
+                        st = decode_bars_internal(
+                            target_format,
+                            four.states.data(),
+                            static_cast<int32_t>(four.states.size()),
+                            &res
+                        );
                         conf = four.confidence;
                     }
                 }

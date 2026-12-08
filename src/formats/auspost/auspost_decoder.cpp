@@ -122,7 +122,7 @@ AusPostDecodeResult decode_auspost_bars(const std::vector<PostalBarState>& bars)
     };
 
     std::string payload;
-    payload.reserve(10);
+    payload.reserve(26);
     for (size_t i = 0; i < 10; ++i) {
         char d = '0';
         if (!decode_n_digit(2 + i * 2, d)) {
@@ -130,6 +130,24 @@ AusPostDecodeResult decode_auspost_bars(const std::vector<PostalBarState>& bars)
             return result;
         }
         payload.push_back(d);
+    }
+
+    // Customer Information field for 52-bar (16 bars) and 67-bar (31 bars)
+    if (bars.size() == 52 || bars.size() == 67) {
+        const size_t cust_start = 22;
+        const size_t cust_bars = (bars.size() == 52) ? 16 : 31;
+        for (size_t pos = 0; pos + 1 < cust_bars; pos += 2) {
+            if (bar_to_val(bars[cust_start + pos]) == 3 &&
+                bar_to_val(bars[cust_start + pos + 1]) == 3) {
+                break; // Filler bars
+            }
+            char d = '0';
+            if (decode_n_digit(cust_start + pos, d)) {
+                payload.push_back(d);
+            } else {
+                break;
+            }
+        }
     }
 
     result.status = POSTAL_OK;
