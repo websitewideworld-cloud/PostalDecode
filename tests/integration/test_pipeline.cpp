@@ -199,8 +199,8 @@ int run_pipeline_tests() {
         aus_37.push_back(POSTAL_BAR_ASCENDER);
         aus_37.push_back(POSTAL_BAR_TRACKER);
         for (int i = 0; i < 33; ++i) aus_37.push_back(POSTAL_BAR_FULL);
-        aus_37.push_back(POSTAL_BAR_TRACKER);
         aus_37.push_back(POSTAL_BAR_ASCENDER);
+        aus_37.push_back(POSTAL_BAR_TRACKER);
         res = PostalResult{};
         st = postal_decode_bars(ctx1, POSTAL_FORMAT_AUSPOST, aus_37.data(), 37, &res);
         if (st != POSTAL_OK || res.format != POSTAL_FORMAT_AUSPOST ||
