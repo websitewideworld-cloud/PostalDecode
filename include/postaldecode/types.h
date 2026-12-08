@@ -34,7 +34,9 @@ typedef enum PostalFormat {
     POSTAL_FORMAT_UNKNOWN = 0,
     POSTAL_FORMAT_AUTO    = 1,
     POSTAL_FORMAT_POSTNET = 2,
-    POSTAL_FORMAT_PLANET  = 3
+    POSTAL_FORMAT_PLANET  = 3,
+    POSTAL_FORMAT_RM4SCC  = 4,
+    POSTAL_FORMAT_KIX     = 5
 } PostalFormat;
 
 /** Bar state values for low-level bar-pattern decoding. */

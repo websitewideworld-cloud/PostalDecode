@@ -14,7 +14,7 @@
 - **Phase 1**: Foundation, C API, POSTNET, and PLANET — Complete (verified passing on CI at commit `9d90a57`).
 - **Phase 2A**: Shared four-state classification infrastructure — Complete (verified passing on CI at commit `e0c427e`, Run `48023964689`).
 
-- **Phase 2B**: Royal Mail RM4SCC — Complete (verified passing on CI at commit `a1e08ff`, Run `48025154073`).
+- **Phase 2C**: PostNL KIX — Complete (verified passing on CI at commit `2a20881`, Run `48025487805`).
 
 ## Known CI Failures
 - None.

@@ -3,8 +3,11 @@
 #include "image/grayscale.hpp"
 #include "detection/locator.hpp"
 #include "classification/two_state.hpp"
+#include "classification/four_state.hpp"
 #include "formats/postnet/postnet_decoder.hpp"
 #include "formats/planet/planet_decoder.hpp"
+#include "formats/rm4scc/rm4scc_decoder.hpp"
+#include "formats/kix/kix_decoder.hpp"
 
 #include <cstring>
 #include <new>
@@ -24,10 +27,40 @@ PostalStatus decode_bars_internal(
     if (format == POSTAL_FORMAT_PLANET) {
         return postaldecode::formats::decode_planet_bars(bars, static_cast<size_t>(bar_count), out_result);
     }
+    if (format == POSTAL_FORMAT_RM4SCC) {
+        std::vector<PostalBarState> vec(bars, bars + bar_count);
+        auto r = postaldecode::formats::rm4scc::decode_rm4scc_bars(vec);
+        if (r.status == POSTAL_OK) {
+            std::memset(out_result, 0, sizeof(PostalResult));
+            out_result->format = POSTAL_FORMAT_RM4SCC;
+            std::strncpy(out_result->payload, r.payload.c_str(), sizeof(out_result->payload) - 1);
+            out_result->payload_length = static_cast<int32_t>(std::strlen(out_result->payload));
+            out_result->check_digit_valid = r.check_digit_valid ? 1 : 0;
+            out_result->confidence = r.confidence;
+        }
+        return r.status;
+    }
+    if (format == POSTAL_FORMAT_KIX) {
+        std::vector<PostalBarState> vec(bars, bars + bar_count);
+        auto r = postaldecode::formats::kix::decode_kix_bars(vec);
+        if (r.status == POSTAL_OK) {
+            std::memset(out_result, 0, sizeof(PostalResult));
+            out_result->format = POSTAL_FORMAT_KIX;
+            std::strncpy(out_result->payload, r.payload.c_str(), sizeof(out_result->payload) - 1);
+            out_result->payload_length = static_cast<int32_t>(std::strlen(out_result->payload));
+            out_result->check_digit_valid = 0;
+            out_result->confidence = r.confidence;
+        }
+        return r.status;
+    }
     if (format == POSTAL_FORMAT_AUTO) {
         PostalStatus st = postaldecode::formats::decode_postnet_bars(bars, static_cast<size_t>(bar_count), out_result);
         if (st == POSTAL_OK) return POSTAL_OK;
-        return postaldecode::formats::decode_planet_bars(bars, static_cast<size_t>(bar_count), out_result);
+        st = postaldecode::formats::decode_planet_bars(bars, static_cast<size_t>(bar_count), out_result);
+        if (st == POSTAL_OK) return POSTAL_OK;
+        st = decode_bars_internal(POSTAL_FORMAT_RM4SCC, bars, bar_count, out_result);
+        if (st == POSTAL_OK) return POSTAL_OK;
+        return decode_bars_internal(POSTAL_FORMAT_KIX, bars, bar_count, out_result);
     }
     return POSTAL_ERR_UNSUPPORTED_FORMAT;
 }
@@ -106,7 +139,9 @@ POSTAL_API PostalStatus POSTAL_CALL postal_decode_gray(
 
         if (target_format != POSTAL_FORMAT_AUTO &&
             target_format != POSTAL_FORMAT_POSTNET &&
-            target_format != POSTAL_FORMAT_PLANET) {
+            target_format != POSTAL_FORMAT_PLANET &&
+            target_format != POSTAL_FORMAT_RM4SCC &&
+            target_format != POSTAL_FORMAT_KIX) {
             return POSTAL_ERR_UNSUPPORTED_FORMAT;
         }
 
@@ -130,18 +165,69 @@ POSTAL_API PostalStatus POSTAL_CALL postal_decode_gray(
 
             auto bands = postaldecode::detection::locate_bar_bands(ctx->rotated.data(), rot_w, rot_h);
             for (const auto& band : bands) {
-                auto classified = postaldecode::classification::classify_two_state(band.bars);
-                if (!classified.valid) continue;
-
                 PostalResult res{};
-                PostalStatus st = decode_bars_internal(
-                    target_format,
-                    classified.states.data(),
-                    static_cast<int32_t>(classified.states.size()),
-                    &res
-                );
+                PostalStatus st = POSTAL_ERR_NOT_FOUND;
+                float conf = 0.0f;
+
+                if (target_format == POSTAL_FORMAT_AUTO ||
+                    target_format == POSTAL_FORMAT_POSTNET ||
+                    target_format == POSTAL_FORMAT_PLANET) {
+                    auto classified = postaldecode::classification::classify_two_state(band.bars);
+                    if (classified.valid) {
+                        st = decode_bars_internal(
+                            target_format == POSTAL_FORMAT_AUTO ? POSTAL_FORMAT_POSTNET : target_format,
+                            classified.states.data(),
+                            static_cast<int32_t>(classified.states.size()),
+                            &res
+                        );
+                        if (st != POSTAL_OK && target_format == POSTAL_FORMAT_AUTO) {
+                            st = decode_bars_internal(
+                                POSTAL_FORMAT_PLANET,
+                                classified.states.data(),
+                                static_cast<int32_t>(classified.states.size()),
+                                &res
+                            );
+                        }
+                        conf = classified.confidence;
+                    }
+                }
+
+                if (st != POSTAL_OK &&
+                    (target_format == POSTAL_FORMAT_AUTO ||
+                     target_format == POSTAL_FORMAT_RM4SCC ||
+                     target_format == POSTAL_FORMAT_KIX)) {
+                    auto four = postaldecode::classification::classify_four_state(band.bars);
+                    if (four.valid) {
+                        PostalFormat four_fmt = target_format;
+                        if (four_fmt == POSTAL_FORMAT_AUTO) {
+                            st = decode_bars_internal(
+                                POSTAL_FORMAT_RM4SCC,
+                                four.states.data(),
+                                static_cast<int32_t>(four.states.size()),
+                                &res
+                            );
+                            if (st != POSTAL_OK) {
+                                st = decode_bars_internal(
+                                    POSTAL_FORMAT_KIX,
+                                    four.states.data(),
+                                    static_cast<int32_t>(four.states.size()),
+                                    &res
+                                );
+                            }
+                        } else {
+                            st = decode_bars_internal(
+                                four_fmt,
+                                four.states.data(),
+                                static_cast<int32_t>(four.states.size()),
+                                &res
+                            );
+                        }
+                        conf = four.confidence;
+                    }
+                }
+
                 if (st == POSTAL_OK) {
-                    res.confidence = classified.confidence;
+                    res.confidence = conf;
                     res.orientation_deg = angles[a];
                     bool duplicate = false;
                     for (const auto& existing : found) {

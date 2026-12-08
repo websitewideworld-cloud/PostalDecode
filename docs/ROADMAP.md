@@ -8,8 +8,8 @@ Each phase has a separate approval gate. Approval for one phase does not grant a
 | **Phase 1** | Foundation, C API, POSTNET, and PLANET | Complete (CI green at `9d90a57`) | Passed |
 | **Phase 2A** | Shared four-state classification infrastructure | Implemented, **CI Failing** (`333da60`) | Fix approval required |
 | **Phase 2B** | Royal Mail RM4SCC | Complete (CI green at `a1e08ff`, Run `48025154073`) | Passed |
-| **Phase 2C** | PostNL KIX | In Progress | Approved |
-| **Phase 2D** | Four-state integration and CI | Not Started | Separate approval required |
+| **Phase 2C** | PostNL KIX | Complete (CI green at `2a20881`, Run `48025487805`) | Passed |
+| **Phase 2D** | Four-state integration and CI | In Progress | Approved |
 | **Phase 3** | Japan Post Customer Barcode & USPS IMb | Not Started | Separate approval required |
 | **Phase 4** | Australia Post 4-State Barcode | Not Started | Separate approval required |
 | **Phase 5** | API stabilization, cross-platform builds, bindings, and release | Not Started | Separate approval required |

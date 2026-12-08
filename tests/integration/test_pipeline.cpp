@@ -164,6 +164,37 @@ int run_pipeline_tests() {
         }
     }
 
+    // 5. Public C API RM4SCC & KIX bar-sequence decoding + AUTO disambiguation
+    {
+        // RM4SCC "0" = T T F F (row 1, col 1), checksum "0" = T T F F, Start=A, Stop=F
+        const PostalBarState rm4scc_0[] = {
+            POSTAL_BAR_ASCENDER,
+            POSTAL_BAR_TRACKER, POSTAL_BAR_TRACKER, POSTAL_BAR_FULL, POSTAL_BAR_FULL,
+            POSTAL_BAR_TRACKER, POSTAL_BAR_TRACKER, POSTAL_BAR_FULL, POSTAL_BAR_FULL,
+            POSTAL_BAR_FULL
+        };
+        PostalResult res{};
+        PostalStatus st = postal_decode_bars(ctx1, POSTAL_FORMAT_AUTO, rm4scc_0, 10, &res);
+        if (st != POSTAL_OK || res.format != POSTAL_FORMAT_RM4SCC ||
+            std::strcmp(res.payload, "0") != 0 || res.check_digit_valid != 1) {
+            std::cerr << "[FAIL] Pipeline RM4SCC AUTO decode\n";
+            ++failures;
+        }
+
+        // KIX "00" = T T F F T T F F (8 bars, no start/stop, no checksum)
+        const PostalBarState kix_00[] = {
+            POSTAL_BAR_TRACKER, POSTAL_BAR_TRACKER, POSTAL_BAR_FULL, POSTAL_BAR_FULL,
+            POSTAL_BAR_TRACKER, POSTAL_BAR_TRACKER, POSTAL_BAR_FULL, POSTAL_BAR_FULL
+        };
+        res = PostalResult{};
+        st = postal_decode_bars(ctx1, POSTAL_FORMAT_AUTO, kix_00, 8, &res);
+        if (st != POSTAL_OK || res.format != POSTAL_FORMAT_KIX ||
+            std::strcmp(res.payload, "00") != 0 || res.check_digit_valid != 0) {
+            std::cerr << "[FAIL] Pipeline KIX AUTO decode\n";
+            ++failures;
+        }
+    }
+
     postal_destroy(ctx1);
     postal_destroy(ctx2);
     return failures;
