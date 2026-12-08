@@ -11,5 +11,5 @@ Each phase has a separate approval gate. Approval for one phase does not grant a
 | **Phase 2C** | PostNL KIX | Complete (CI green at `2a20881`, Run `48025487805`) | Passed |
 | **Phase 2D** | Four-state integration and CI | Complete (CI green at `a4f4d03`, Run `48025822374`) | Passed |
 | **Phase 3** | Japan Post Customer Barcode & USPS IMb | Complete (CI green at `8065895`, Run `48026342374`) | Passed |
-| **Phase 4** | Australia Post 4-State Barcode | In Progress | Approved |
-| **Phase 5** | API stabilization, cross-platform builds, bindings, and release | Not Started | Separate approval required |
+| **Phase 4** | Australia Post 4-State Barcode | Complete (CI green at `eab5963`, Run `48026682327`) | Passed |
+| **Phase 5** | API stabilization, cross-platform builds, bindings, and release | Complete (stabilized, no external release published) | Passed |

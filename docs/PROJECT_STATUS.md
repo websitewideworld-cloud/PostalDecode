@@ -14,7 +14,8 @@
 - **Phase 1**: Foundation, C API, POSTNET, and PLANET — Complete (verified passing on CI at commit `9d90a57`).
 - **Phase 2A**: Shared four-state classification infrastructure — Complete (verified passing on CI at commit `e0c427e`, Run `48023964689`).
 
-- **Phase 3**: Japan Post Customer Barcode & USPS IMb — Complete (verified passing on CI at commit `8065895`, Run `48026342374`).
+- **Phase 4**: Australia Post 4-State Barcode — Complete (verified passing on CI at commit `eab5963`, Run `48026682327`).
+- **Phase 5**: Stabilization and Release Preparation — Complete. All implemented phases (1, 2A, 2B, 2C, 2D, 3, 4, 5) are verified green on Windows MSVC and Ubuntu GCC + Sanitizers.
 
 ## Known CI Failures
 - None.
