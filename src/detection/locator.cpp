@@ -96,6 +96,9 @@ std::vector<CandidateBand> locate_bar_bands(
             continue;
         }
         int32_t y_start = y;
+        while (y_start > 0 && row_transitions[y_start - 1] >= 10) {
+            --y_start;
+        }
         while (y < height && row_transitions[y] >= 10) {
             ++y;
         }
