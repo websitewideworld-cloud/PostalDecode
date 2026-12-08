@@ -47,7 +47,7 @@ int run_auspost_tests() {
         }
     }
 
-    // 3. Invalid Reed-Solomon syndrome rejection
+    // 3. 1-symbol error correction
     {
         std::vector<PostalBarState> bars;
         bars.push_back(val_to_bar(1));
@@ -55,12 +55,51 @@ int run_auspost_tests() {
         for (int i = 0; i < 33; ++i) {
             bars.push_back(val_to_bar(0));
         }
-        bars[2] = val_to_bar(1); // Corrupt first symbol
+        bars[2] = val_to_bar(1); // Corrupt symbol 0
+        bars.push_back(val_to_bar(3));
+        bars.push_back(val_to_bar(1));
+        auto res = decode_auspost_bars(bars);
+        if (res.status != POSTAL_OK || res.payload != "0000000000" || !res.check_digit_valid) {
+            std::cerr << "[FAIL] AusPost 1-symbol RS error correction\n";
+            ++failures;
+        }
+    }
+
+    // 4. 2-symbol error correction
+    {
+        std::vector<PostalBarState> bars;
+        bars.push_back(val_to_bar(1));
+        bars.push_back(val_to_bar(3));
+        for (int i = 0; i < 33; ++i) {
+            bars.push_back(val_to_bar(0));
+        }
+        bars[2] = val_to_bar(1); // Corrupt symbol 0
+        bars[5] = val_to_bar(2); // Corrupt symbol 1
+        bars.push_back(val_to_bar(3));
+        bars.push_back(val_to_bar(1));
+        auto res = decode_auspost_bars(bars);
+        if (res.status != POSTAL_OK || res.payload != "0000000000" || !res.check_digit_valid) {
+            std::cerr << "[FAIL] AusPost 2-symbol RS error correction\n";
+            ++failures;
+        }
+    }
+
+    // 5. 3-symbol uncorrectable error rejection
+    {
+        std::vector<PostalBarState> bars;
+        bars.push_back(val_to_bar(1));
+        bars.push_back(val_to_bar(3));
+        for (int i = 0; i < 33; ++i) {
+            bars.push_back(val_to_bar(0));
+        }
+        bars[2] = val_to_bar(1); // Corrupt symbol 0
+        bars[5] = val_to_bar(2); // Corrupt symbol 1
+        bars[8] = val_to_bar(3); // Corrupt symbol 2
         bars.push_back(val_to_bar(3));
         bars.push_back(val_to_bar(1));
         auto res = decode_auspost_bars(bars);
         if (res.status != POSTAL_ERR_CHECKSUM_FAILED) {
-            std::cerr << "[FAIL] AusPost RS syndrome failure rejection\n";
+            std::cerr << "[FAIL] AusPost 3-symbol uncorrectable RS rejection\n";
             ++failures;
         }
     }
