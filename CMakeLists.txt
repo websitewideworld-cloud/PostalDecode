@@ -135,3 +135,44 @@ if(POSTALDECODE_BUILD_EXAMPLES)
         target_link_libraries(example_decode_bars_shared PRIVATE postaldecode)
     endif()
 endif()
+
+include(GNUInstallDirs)
+include(CMakePackageConfigHelpers)
+
+set(POSTALDECODE_INSTALL_TARGETS)
+if(TARGET postaldecode)
+    list(APPEND POSTALDECODE_INSTALL_TARGETS postaldecode)
+endif()
+if(TARGET postaldecode_static)
+    list(APPEND POSTALDECODE_INSTALL_TARGETS postaldecode_static)
+endif()
+
+if(POSTALDECODE_INSTALL_TARGETS)
+    install(TARGETS ${POSTALDECODE_INSTALL_TARGETS}
+        EXPORT PostalDecodeTargets
+        ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
+        LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
+        RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+    )
+    install(DIRECTORY include/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+    install(EXPORT PostalDecodeTargets
+        FILE PostalDecodeTargets.cmake
+        NAMESPACE PostalDecode::
+        DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/PostalDecode
+    )
+    configure_package_config_file(
+        ${CMAKE_CURRENT_SOURCE_DIR}/cmake/PostalDecodeConfig.cmake.in
+        ${CMAKE_CURRENT_BINARY_DIR}/PostalDecodeConfig.cmake
+        INSTALL_DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/PostalDecode
+    )
+    write_basic_package_version_file(
+        ${CMAKE_CURRENT_BINARY_DIR}/PostalDecodeConfigVersion.cmake
+        VERSION ${PROJECT_VERSION}
+        COMPATIBILITY SameMajorVersion
+    )
+    install(FILES
+        ${CMAKE_CURRENT_BINARY_DIR}/PostalDecodeConfig.cmake
+        ${CMAKE_CURRENT_BINARY_DIR}/PostalDecodeConfigVersion.cmake
+        DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/PostalDecode
+    )
+endif()

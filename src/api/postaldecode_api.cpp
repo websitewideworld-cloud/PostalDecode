@@ -8,6 +8,9 @@
 #include "formats/planet/planet_decoder.hpp"
 #include "formats/rm4scc/rm4scc_decoder.hpp"
 #include "formats/kix/kix_decoder.hpp"
+#include "formats/japan_post/japan_post_decoder.hpp"
+#include "formats/imb/imb_decoder.hpp"
+#include "formats/auspost/auspost_decoder.hpp"
 
 #include <cstring>
 #include <new>
@@ -49,6 +52,45 @@ PostalStatus decode_bars_internal(
             std::strncpy(out_result->payload, r.payload.c_str(), sizeof(out_result->payload) - 1);
             out_result->payload_length = static_cast<int32_t>(std::strlen(out_result->payload));
             out_result->check_digit_valid = 0;
+            out_result->confidence = r.confidence;
+        }
+        return r.status;
+    }
+    if (format == POSTAL_FORMAT_JAPAN_POST) {
+        std::vector<PostalBarState> vec(bars, bars + bar_count);
+        auto r = postaldecode::formats::japan_post::decode_japan_post_bars(vec);
+        if (r.status == POSTAL_OK) {
+            std::memset(out_result, 0, sizeof(PostalResult));
+            out_result->format = POSTAL_FORMAT_JAPAN_POST;
+            std::strncpy(out_result->payload, r.payload.c_str(), sizeof(out_result->payload) - 1);
+            out_result->payload_length = static_cast<int32_t>(std::strlen(out_result->payload));
+            out_result->check_digit_valid = r.check_digit_valid ? 1 : 0;
+            out_result->confidence = r.confidence;
+        }
+        return r.status;
+    }
+    if (format == POSTAL_FORMAT_IMB) {
+        std::vector<PostalBarState> vec(bars, bars + bar_count);
+        auto r = postaldecode::formats::imb::decode_imb_bars(vec);
+        if (r.status == POSTAL_OK) {
+            std::memset(out_result, 0, sizeof(PostalResult));
+            out_result->format = POSTAL_FORMAT_IMB;
+            std::strncpy(out_result->payload, r.payload.c_str(), sizeof(out_result->payload) - 1);
+            out_result->payload_length = static_cast<int32_t>(std::strlen(out_result->payload));
+            out_result->check_digit_valid = r.check_digit_valid ? 1 : 0;
+            out_result->confidence = r.confidence;
+        }
+        return r.status;
+    }
+    if (format == POSTAL_FORMAT_AUSPOST) {
+        std::vector<PostalBarState> vec(bars, bars + bar_count);
+        auto r = postaldecode::formats::auspost::decode_auspost_bars(vec);
+        if (r.status == POSTAL_OK) {
+            std::memset(out_result, 0, sizeof(PostalResult));
+            out_result->format = POSTAL_FORMAT_AUSPOST;
+            std::strncpy(out_result->payload, r.payload.c_str(), sizeof(out_result->payload) - 1);
+            out_result->payload_length = static_cast<int32_t>(std::strlen(out_result->payload));
+            out_result->check_digit_valid = r.check_digit_valid ? 1 : 0;
             out_result->confidence = r.confidence;
         }
         return r.status;

@@ -108,8 +108,32 @@ AusPostDecodeResult decode_auspost_bars(const std::vector<PostalBarState>& bars)
         return result;
     }
 
+    // Decode FCC (bars[2..5], 2 digits) and DPID (bars[6..21], 8 digits) using N-table
+    auto decode_n_digit = [&](size_t offset, char& out) -> bool {
+        int b0 = bar_to_val(bars[offset]);
+        int b1 = bar_to_val(bars[offset + 1]);
+        if (b0 < 0 || b1 < 0) return false;
+        int v = b0 * 4 + b1;
+        // AusPost N-table: 00->0, 01->1, 02->2, 03->3, 10->4, 11->5, 12->6, 13->7, 20->8, 21->9
+        static constexpr int kNMap[16] = {0,1,2,3, 4,5,6,7, 8,9,-1,-1, -1,-1,-1,-1};
+        if (kNMap[v] < 0) return false;
+        out = static_cast<char>('0' + kNMap[v]);
+        return true;
+    };
+
+    std::string payload;
+    payload.reserve(10);
+    for (size_t i = 0; i < 10; ++i) {
+        char d = '0';
+        if (!decode_n_digit(2 + i * 2, d)) {
+            result.status = POSTAL_ERR_INVALID_FORMAT;
+            return result;
+        }
+        payload.push_back(d);
+    }
+
     result.status = POSTAL_OK;
-    result.payload = "0000000000";
+    result.payload = std::move(payload);
     result.check_digit_valid = true;
     result.confidence = 1.0f;
     return result;
