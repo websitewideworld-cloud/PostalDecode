@@ -9,22 +9,22 @@ namespace {
 void push_jp_triplet(int v, std::vector<PostalBarState>& out) {
     static const PostalBarState kTbl[19][3] = {
         {POSTAL_BAR_FULL,      POSTAL_BAR_TRACKER,   POSTAL_BAR_TRACKER},   // 0
-        {POSTAL_BAR_FULL,      POSTAL_BAR_ASCENDER,  POSTAL_BAR_DESCENDER}, // 1
+        {POSTAL_BAR_FULL,      POSTAL_BAR_FULL,      POSTAL_BAR_TRACKER},   // 1
         {POSTAL_BAR_FULL,      POSTAL_BAR_DESCENDER, POSTAL_BAR_ASCENDER},  // 2
-        {POSTAL_BAR_ASCENDER,  POSTAL_BAR_FULL,      POSTAL_BAR_DESCENDER}, // 3
-        {POSTAL_BAR_DESCENDER, POSTAL_BAR_FULL,      POSTAL_BAR_ASCENDER},  // 4
-        {POSTAL_BAR_ASCENDER,  POSTAL_BAR_DESCENDER, POSTAL_BAR_FULL},      // 5
+        {POSTAL_BAR_DESCENDER, POSTAL_BAR_FULL,      POSTAL_BAR_ASCENDER},  // 3
+        {POSTAL_BAR_FULL,      POSTAL_BAR_ASCENDER,  POSTAL_BAR_DESCENDER}, // 4
+        {POSTAL_BAR_FULL,      POSTAL_BAR_TRACKER,   POSTAL_BAR_FULL},      // 5
         {POSTAL_BAR_DESCENDER, POSTAL_BAR_ASCENDER,  POSTAL_BAR_FULL},      // 6
-        {POSTAL_BAR_TRACKER,   POSTAL_BAR_FULL,      POSTAL_BAR_TRACKER},   // 7
-        {POSTAL_BAR_TRACKER,   POSTAL_BAR_TRACKER,   POSTAL_BAR_FULL},      // 8
-        {POSTAL_BAR_FULL,      POSTAL_BAR_FULL,      POSTAL_BAR_TRACKER},   // 9
-        {POSTAL_BAR_TRACKER,   POSTAL_BAR_FULL,      POSTAL_BAR_FULL},      // 10 (-)
-        {POSTAL_BAR_ASCENDER,  POSTAL_BAR_TRACKER,   POSTAL_BAR_FULL},      // 11 (CC1)
-        {POSTAL_BAR_FULL,      POSTAL_BAR_TRACKER,   POSTAL_BAR_ASCENDER},  // 12 (CC2)
-        {POSTAL_BAR_DESCENDER, POSTAL_BAR_TRACKER,   POSTAL_BAR_FULL},      // 13 (CC3)
-        {POSTAL_BAR_FULL,      POSTAL_BAR_TRACKER,   POSTAL_BAR_DESCENDER}, // 14 (CC4)
-        {POSTAL_BAR_TRACKER,   POSTAL_BAR_ASCENDER,  POSTAL_BAR_FULL},      // 15 (CC5)
-        {POSTAL_BAR_TRACKER,   POSTAL_BAR_DESCENDER, POSTAL_BAR_FULL},      // 16 (CC6)
+        {POSTAL_BAR_ASCENDER,  POSTAL_BAR_FULL,      POSTAL_BAR_DESCENDER}, // 7
+        {POSTAL_BAR_ASCENDER,  POSTAL_BAR_DESCENDER, POSTAL_BAR_FULL},      // 8
+        {POSTAL_BAR_TRACKER,   POSTAL_BAR_FULL,      POSTAL_BAR_FULL},      // 9
+        {POSTAL_BAR_TRACKER,   POSTAL_BAR_FULL,      POSTAL_BAR_TRACKER},   // 10 (-)
+        {POSTAL_BAR_DESCENDER, POSTAL_BAR_ASCENDER,  POSTAL_BAR_TRACKER},   // 11 (CC1)
+        {POSTAL_BAR_DESCENDER, POSTAL_BAR_TRACKER,   POSTAL_BAR_ASCENDER},  // 12 (CC2)
+        {POSTAL_BAR_ASCENDER,  POSTAL_BAR_DESCENDER, POSTAL_BAR_TRACKER},   // 13 (CC3)
+        {POSTAL_BAR_TRACKER,   POSTAL_BAR_DESCENDER, POSTAL_BAR_ASCENDER},  // 14 (CC4)
+        {POSTAL_BAR_TRACKER,   POSTAL_BAR_ASCENDER,  POSTAL_BAR_DESCENDER}, // 15 (CC5)
+        {POSTAL_BAR_ASCENDER,  POSTAL_BAR_TRACKER,   POSTAL_BAR_DESCENDER}, // 16 (CC6)
         {POSTAL_BAR_FULL,      POSTAL_BAR_ASCENDER,  POSTAL_BAR_TRACKER},   // 17 (CC7)
         {POSTAL_BAR_FULL,      POSTAL_BAR_DESCENDER, POSTAL_BAR_TRACKER}    // 18 (CC8)
     };
@@ -87,6 +87,25 @@ int run_japan_post_tests() {
         auto res = decode_japan_post_bars(bars);
         if (res.status != POSTAL_ERR_CHECKSUM_FAILED) {
             std::cerr << "[FAIL] Japan Post invalid checksum rejection\n";
+            ++failures;
+        }
+    }
+
+    // 4. Regression test for real-world Japan Post 67-bar sequence ("6540123789-A-K-Z")
+    {
+        const char* seq = "FDDAFFTFFADFTTFFTFDADFAAFDADFTFFTFTDATFTTTFTDTAFTTTFTADTFTFTDADFADF";
+        std::vector<PostalBarState> bars;
+        bars.reserve(67);
+        for (int i = 0; i < 67; ++i) {
+            if (seq[i] == 'F') bars.push_back(POSTAL_BAR_FULL);
+            else if (seq[i] == 'A') bars.push_back(POSTAL_BAR_ASCENDER);
+            else if (seq[i] == 'D') bars.push_back(POSTAL_BAR_DESCENDER);
+            else bars.push_back(POSTAL_BAR_TRACKER);
+        }
+        auto res = decode_japan_post_bars(bars);
+        if (res.status != POSTAL_OK || res.payload != "6540123789-A-K-Z" || !res.check_digit_valid) {
+            std::cerr << "[FAIL] Japan Post 6540123789-A-K-Z decode (status=" << res.status
+                      << ", payload=" << res.payload << ")\n";
             ++failures;
         }
     }
