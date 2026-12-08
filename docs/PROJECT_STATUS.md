@@ -14,7 +14,7 @@
 - **Phase 1**: Foundation, C API, POSTNET, and PLANET — Complete (verified passing on CI at commit `9d90a57`).
 - **Phase 2A**: Shared four-state classification infrastructure — Complete (verified passing on CI at commit `e0c427e`, Run `48023964689`).
 
-- **Phase 2D**: RM4SCC/KIX public API integration — Complete (verified passing on CI at commit `a4f4d03`, Run `48025822374`).
+- **Phase 3**: Japan Post Customer Barcode & USPS IMb — Complete (verified passing on CI at commit `8065895`, Run `48026342374`).
 
 ## Known CI Failures
 - None.
