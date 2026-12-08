@@ -75,11 +75,18 @@ const std::array<uint16_t, 1365>& get_codeword_table() {
     return table;
 }
 
-int find_codeword(uint16_t bits) {
+int find_codeword(uint16_t bits, bool& out_inverted) {
     const auto& table = get_codeword_table();
     const uint16_t inv = static_cast<uint16_t>((~bits) & 0x1FFFU);
     for (int i = 0; i < 1365; ++i) {
-        if (table[i] == bits || table[i] == inv) return i;
+        if (table[i] == bits) {
+            out_inverted = false;
+            return i;
+        }
+        if (table[i] == inv) {
+            out_inverted = true;
+            return i;
+        }
     }
     return -1;
 }
@@ -162,26 +169,27 @@ ImbDecodeResult decode_imb_bars(const std::vector<PostalBarState>& bars) {
     }
 
     uint16_t codewords[10] = {};
+    uint16_t fcs_extracted = 0;
     for (int c = 0; c < 10; ++c) {
-        int cw = find_codeword(char_bits[c]);
+        bool inverted = false;
+        int cw = find_codeword(char_bits[c], inverted);
         if (cw < 0) {
             result.status = POSTAL_ERR_INVALID_FORMAT;
             return result;
         }
+        if (inverted) {
+            fcs_extracted |= static_cast<uint16_t>(1U << c);
+        }
         codewords[c] = static_cast<uint16_t>(cw);
     }
 
-    uint16_t fcs_extracted = 0;
     if (codewords[0] >= 659) {
         fcs_extracted |= 0x0400;
         codewords[0] = static_cast<uint16_t>(codewords[0] - 659);
     }
-    if (codewords[9] & 1) {
-        fcs_extracted |= 0x0001;
-    }
 
     // Reconstruct 102-bit binary value:
-    // val = (((...((cw0 * 1365 + cw1) * 1365 + ...) * 1365 + cw9/2)
+    // val = (((...((cw0 * 1365 + cw1) * 1365 + ...) * 636 + (cw9 / 2))
     uint8_t data[13] = {};
     auto mul_add = [&](uint32_t mul, uint32_t add) {
         uint64_t carry = add;
@@ -195,10 +203,10 @@ ImbDecodeResult decode_imb_bars(const std::vector<PostalBarState>& bars) {
     for (int c = 0; c < 9; ++c) {
         mul_add(1365, codewords[c]);
     }
-    mul_add(683, codewords[9]); // 1365/2 + 1 = 683
+    mul_add(636, codewords[9]);
 
     const uint16_t fcs_calc = compute_crc11(data);
-    if ((fcs_calc & 0x0401) != (fcs_extracted & 0x0401)) {
+    if (fcs_calc != fcs_extracted) {
         result.status = POSTAL_ERR_CHECKSUM_FAILED;
         return result;
     }
