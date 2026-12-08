@@ -1,0 +1,21 @@
+#include <iostream>
+
+int run_postnet_tests();
+int run_planet_tests();
+int run_pipeline_tests();
+int run_false_positive_tests();
+
+int main() {
+    int failures = 0;
+    failures += run_postnet_tests();
+    failures += run_planet_tests();
+    failures += run_pipeline_tests();
+    failures += run_false_positive_tests();
+
+    if (failures == 0) {
+        std::cout << "ALL POSTALDECODE PHASE 1 TESTS PASSED.\n";
+    } else {
+        std::cout << "TOTAL FAILURES: " << failures << "\n";
+    }
+    return failures == 0 ? 0 : 1;
+}

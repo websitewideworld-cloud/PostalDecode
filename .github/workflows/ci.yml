@@ -1,0 +1,86 @@
+name: PostalDecode CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  windows:
+    name: Windows (MSVC)
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure CMake
+        run: >
+          cmake -B build
+          -DPOSTALDECODE_BUILD_SHARED=ON
+          -DPOSTALDECODE_BUILD_STATIC=ON
+          -DPOSTALDECODE_BUILD_TESTS=ON
+          -DPOSTALDECODE_BUILD_EXAMPLES=ON
+
+      - name: Build static and shared libraries (Release)
+        run: cmake --build build --config Release
+
+      - name: Run CTest (static and shared)
+        run: ctest --test-dir build -C Release --output-on-failure
+
+      - name: Run C examples (static and shared)
+        shell: pwsh
+        run: |
+          ./build/Release/example_decode_gray_static.exe
+          ./build/Release/example_decode_gray_shared.exe
+          ./build/Release/example_decode_bars_static.exe
+          ./build/Release/example_decode_bars_shared.exe
+
+  ubuntu:
+    name: Ubuntu (GCC + Sanitizers)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure CMake (Release)
+        run: >
+          cmake -B build-release
+          -DCMAKE_BUILD_TYPE=Release
+          -DPOSTALDECODE_BUILD_SHARED=ON
+          -DPOSTALDECODE_BUILD_STATIC=ON
+          -DPOSTALDECODE_BUILD_TESTS=ON
+          -DPOSTALDECODE_BUILD_EXAMPLES=ON
+
+      - name: Build static and shared libraries (Release)
+        run: cmake --build build-release
+
+      - name: Run CTest (Release)
+        run: ctest --test-dir build-release --output-on-failure
+
+      - name: Run C examples (Release)
+        run: |
+          ./build-release/example_decode_gray_static
+          ./build-release/example_decode_gray_shared
+          ./build-release/example_decode_bars_static
+          ./build-release/example_decode_bars_shared
+
+      - name: Configure CMake (ASan + UBSan)
+        run: >
+          cmake -B build-san
+          -DCMAKE_BUILD_TYPE=Debug
+          -DPOSTALDECODE_BUILD_SHARED=ON
+          -DPOSTALDECODE_BUILD_STATIC=ON
+          -DPOSTALDECODE_BUILD_TESTS=ON
+          -DPOSTALDECODE_BUILD_EXAMPLES=OFF
+          -DPOSTALDECODE_ENABLE_SANITIZERS=ON
+
+      - name: Build with ASan + UBSan
+        run: cmake --build build-san
+
+      - name: Run CTest (ASan + UBSan)
+        env:
+          ASAN_OPTIONS: detect_leaks=1
+          UBSAN_OPTIONS: print_stacktrace=1
+        run: ctest --test-dir build-san --output-on-failure
