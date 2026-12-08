@@ -104,8 +104,7 @@ int run_auspost_tests() {
         }
     }
 
-    // 6. Official Table 5 (A Guide to Printing the 4-State Barcode, p. 9)
-    //    37-bar FCC=11 DPID=39987520 -> RS parity {50, 25, 52, 50}
+    // 6. Official Table 5 (A Guide to Printing the 4-State Barcode, p. 9) — all 12 examples
     {
         auto push_n = [&](int digit, std::vector<PostalBarState>& out) {
             static const int kN[10][2] = {
@@ -114,25 +113,68 @@ int run_auspost_tests() {
             out.push_back(val_to_bar(kN[digit][0]));
             out.push_back(val_to_bar(kN[digit][1]));
         };
+        auto c_val = [](char ch) -> int {
+            static const char kC[64] = {
+                'A','B','C',' ','D','E','F','#','G','H','I','a','b','c','d','e',
+                'J','K','L','f','M','N','O','g','P','Q','R','h','i','j','k','l',
+                'S','T','U','m','V','W','X','n','Y','Z','0','o','p','q','r','s',
+                '1','2','3','t','4','5','6','u','7','8','9','v','w','x','y','z'
+            };
+            for (int i = 0; i < 64; ++i) if (kC[i] == ch) return i;
+            return -1;
+        };
         auto push_sym = [&](int sym, std::vector<PostalBarState>& out) {
             out.push_back(val_to_bar((sym >> 4) & 3));
             out.push_back(val_to_bar((sym >> 2) & 3));
             out.push_back(val_to_bar(sym & 3));
         };
-        std::vector<PostalBarState> bars;
-        bars.push_back(val_to_bar(1));
-        bars.push_back(val_to_bar(3));
-        const char* fcc_dpid = "1139987520";
-        for (int i = 0; i < 10; ++i) push_n(fcc_dpid[i] - '0', bars);
-        bars.push_back(val_to_bar(3)); // 21st bar filler
-        const int parity[4] = {50, 25, 52, 50};
-        for (int p : parity) push_sym(p, bars);
-        bars.push_back(val_to_bar(3));
-        bars.push_back(val_to_bar(1));
-        auto res = decode_auspost_bars(bars);
-        if (res.status != POSTAL_OK || res.payload != "1139987520" || !res.check_digit_valid) {
-            std::cerr << "[FAIL] AusPost Official Table 5 37-bar (1139987520)\n";
-            ++failures;
+
+        struct Table5Case {
+            const char* fcc_dpid;
+            int total_bars;
+            const char* cust;
+            int p[4];
+        };
+        const Table5Case cases[12] = {
+            {"1139987520", 37, "",           {50, 25, 52, 50}},
+            {"1167671415", 37, "",           {35, 61, 29, 12}},
+            {"1148487312", 37, "",           {57, 13, 12, 25}},
+            {"1135797531", 37, "",           {36, 11, 25,  2}},
+            {"5932211324", 52, "A124B",      {26, 23, 20, 52}},
+            {"5977665544", 52, "C A P",      { 7, 61, 53,  1}},
+            {"5956439111", 52, "ABA 9",      {52, 25,  0, 61}},
+            {"5961295478", 52, "C8   ",      { 7, 20, 45, 46}},
+            {"6282224535", 67, "555439    ", {14, 57, 58, 28}},
+            {"6279438541", 67, "AaaB 155  ", {24, 21, 28, 51}},
+            {"6243289421", 67, "CAM Num 20", { 1, 27, 61, 45}},
+            {"6252123970", 67, "12AA12bb  ", {14, 32,  3, 11}}
+        };
+
+        for (int idx = 0; idx < 12; ++idx) {
+            const auto& tc = cases[idx];
+            std::vector<PostalBarState> bars;
+            bars.push_back(val_to_bar(1));
+            bars.push_back(val_to_bar(3));
+            for (int i = 0; i < 10; ++i) push_n(tc.fcc_dpid[i] - '0', bars);
+            if (tc.total_bars == 37) {
+                bars.push_back(val_to_bar(3));
+            } else {
+                const int max_c = (tc.total_bars == 52) ? 5 : 10;
+                for (int c = 0; c < max_c; ++c) {
+                    push_sym(c_val(tc.cust[c]), bars);
+                }
+                bars.push_back(val_to_bar(3));
+            }
+            for (int k = 0; k < 4; ++k) push_sym(tc.p[k], bars);
+            bars.push_back(val_to_bar(3));
+            bars.push_back(val_to_bar(1));
+
+            auto res = decode_auspost_bars(bars);
+            std::string expected = std::string(tc.fcc_dpid) + tc.cust;
+            if (res.status != POSTAL_OK || res.payload != expected || !res.check_digit_valid) {
+                std::cerr << "[FAIL] AusPost Official Table 5 case " << idx << " (" << expected << ")\n";
+                ++failures;
+            }
         }
     }
 
