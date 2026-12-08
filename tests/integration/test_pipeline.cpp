@@ -212,5 +212,12 @@ int run_pipeline_tests() {
 
     postal_destroy(ctx1);
     postal_destroy(ctx2);
+
+    const char* ver = postal_version();
+    if (!ver || std::strcmp(ver, "1.0.0") != 0) {
+        std::cerr << "[FAIL] postal_version() expected '1.0.0', got '" << (ver ? ver : "null") << "'\n";
+        ++failures;
+    }
+
     return failures;
 }

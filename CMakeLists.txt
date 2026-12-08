@@ -1,5 +1,6 @@
 cmake_minimum_required(VERSION 3.16)
-project(PostalDecode VERSION 0.1.0 LANGUAGES C CXX)
+project(PostalDecode VERSION 1.0.0 LANGUAGES C CXX)
+add_compile_definitions(POSTALDECODE_VERSION="${PROJECT_VERSION}")
 
 option(POSTALDECODE_BUILD_SHARED "Build shared library" ON)
 option(POSTALDECODE_BUILD_STATIC "Build static library" ON)

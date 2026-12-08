@@ -117,8 +117,12 @@ PostalStatus decode_bars_internal(
 
 extern "C" {
 
+#ifndef POSTALDECODE_VERSION
+#define POSTALDECODE_VERSION "1.0.0"
+#endif
+
 POSTAL_API const char* POSTAL_CALL postal_version(void) {
-    return "0.1.0";
+    return POSTALDECODE_VERSION;
 }
 
 POSTAL_API PostalContext* POSTAL_CALL postal_create(void) {
