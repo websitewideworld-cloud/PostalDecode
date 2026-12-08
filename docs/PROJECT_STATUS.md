@@ -7,7 +7,7 @@
 - **GitHub Repository**: `websitewideworld-cloud/PostalDecode`
 - **Local Path**: `C:\barcode_Scan`
 - **Current Branch**: `main`
-- **Latest Known Commit**: `e0c427e4855e9660c21ede92659d787372eca24b` (`Fix shared library test target linkage`)
+- **Latest Known Commit**: `efe8d75bf7a89eb0c2e0e21699c54f089616641e` (`Fix IMb base-636 reconstruction and full 11-bit FCS verification`)
 
 ## Completed Development Phases
 - **Phase 0**: Research — Complete.

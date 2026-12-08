@@ -48,5 +48,9 @@ Chronological record of actual GitHub Actions runs and failures for `websitewide
   - `postaldecode_tests_shared` links against `postaldecode` (shared) while directly calling the internal C++ function `postaldecode::classification::classify_four_state(...)` from `tests/unit/test_four_state.cpp`, which is not exported from the shared library.
 - **Files Changed**: `CMakeLists.txt`, `tests/unit/test_main.cpp`.
 - **Corrective Action**: Separated internal C++ unit tests (`tests/unit/test_four_state.cpp`) into `postaldecode_tests_static` only, while keeping `postaldecode_tests_shared` focused on public C API tests (`POSTALDECODE_SHARED_TEST_SOURCES`, guarded by `#ifndef POSTALDECODE_SHARED` in `tests/unit/test_main.cpp`). `classify_four_state()` remains internal with `CXX_VISIBILITY_PRESET hidden`.
-- **Actual Validation Results**: Local build/test pending; CI validation pending authorized commit/push.
-- **Resolution Status**: **FIX PREPARED LOCALLY (PENDING LOCAL/CI VERIFICATION)**.
+- **Actual Validation Results**:
+  - **Commit**: `e0c427e4855e9660c21ede92659d787372eca24b` (`Fix shared library test target linkage`)
+  - **Workflow Run**: `48023964689` (`https://github.com/websitewideworld-cloud/PostalDecode/actions/runs/48023964689`)
+  - **Windows (MSVC)**: `PASS` (54s, Job ID `147331798315`) — static & shared Release builds, CTest, and C examples all passed.
+  - **Ubuntu (GCC + Sanitizers)**: `PASS` (23s, Job ID `147331797770`) — static & shared Release builds, CTest, C examples, and ASan + UBSan CTest all passed.
+- **Resolution Status**: **RESOLVED (Independently Verified on CI)**.

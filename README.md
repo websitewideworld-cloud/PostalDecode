@@ -6,14 +6,18 @@ It performs 100% local, offline decoding with **zero third-party runtime depende
 
 ## Supported Formats
 
-### Phase 1 (Implemented)
-- **US POSTNET** (5-digit ZIP, 9-digit ZIP+4, 11-digit DPBC; 32/52/62 bars; Mod-10 check)
-- **US PLANET** (12-digit and 14-digit; 62/72 bars; Mod-10 check)
+### Supported Formats
+- **US POSTNET** (Legacy: 5-digit ZIP, 9-digit ZIP+4, 11-digit DPBC; 32/52/62 bars; Mod-10 check)
+- **US PLANET** (Legacy: 12-digit and 14-digit; 62/72 bars; Mod-10 check)
+- **USPS Intelligent Mail Barcode (IMb)** (65 bars; 20/25/29/31-digit payloads; CRC-11 `0xF35`)
+- **Australia Post 4-State** (37/52/67 bars; FCC + DPID via N-table; Customer Info via 64-entry C-table; GF(64) Reed-Solomon 2-symbol error correction; proprietary customer-info encodings unsupported)
+- **Royal Mail RM4SCC** (4-state; start/stop framing; row/col Mod-6 checksums)
+- **PostNL KIX** (4-state; no start/stop framing; no checksum)
+- **Japan Post Customer Barcode** (67 bars; Mod-19 checksum)
 
-### Planned (Future Phases)
-- **Phase 2:** Royal Mail RM4SCC, PostNL KIX
-- **Phase 3:** Japan Post Customer Barcode, USPS Intelligent Mail Barcode (IMb)
-- **Phase 4:** Australia Post 4-State Barcode
+### Image Input Capabilities
+- 8-bit grayscale buffer input (`postal_decode_gray()`), Otsu thresholding, non-contiguous row stride, and 0/90/180/270° rotation.
+- Arbitrary-angle deskewing and perspective correction are **not** implemented.
 
 ## Build Requirements
 
@@ -26,6 +30,13 @@ It performs 100% local, offline decoding with **zero third-party runtime depende
 cmake -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --config Release
 ctest --test-dir build --output-on-failure
+cmake --install build --prefix /path/to/stage
+```
+
+Downstream CMake consumer usage:
+```cmake
+find_package(PostalDecode CONFIG REQUIRED)
+target_link_libraries(my_app PRIVATE PostalDecode::postaldecode) # or PostalDecode::postaldecode_static
 ```
 
 ## Public API Overview
