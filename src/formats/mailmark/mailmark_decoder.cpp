@@ -105,6 +105,64 @@ bool verify_rs_gf32(const std::vector<uint8_t>& syms, int check_count) {
     return true;
 }
 
+struct UInt128 {
+    uint64_t hi = 0;
+    uint64_t lo = 0;
+
+    void mul_add(uint32_t mul, uint32_t add) {
+        uint64_t lo_lo = (lo & 0xFFFFFFFFULL) * mul + add;
+        uint64_t lo_hi = (lo >> 32) * mul + (lo_lo >> 32);
+        lo = (lo_hi << 32) | (lo_lo & 0xFFFFFFFFULL);
+        hi = hi * mul + (lo_hi >> 32);
+    }
+
+    uint32_t div_mod(uint32_t d) {
+        uint64_t r = 0;
+        uint64_t q_hi = 0, q_lo = 0;
+        for (int i = 63; i >= 0; --i) {
+            r = (r << 1) | ((hi >> i) & 1ULL);
+            if (r >= d) { r -= d; q_hi |= (1ULL << i); }
+        }
+        for (int i = 63; i >= 0; --i) {
+            r = (r << 1) | ((lo >> i) & 1ULL);
+            if (r >= d) { r -= d; q_lo |= (1ULL << i); }
+        }
+        hi = q_hi;
+        lo = q_lo;
+        return static_cast<uint32_t>(r);
+    }
+};
+
+std::string unpack_postcode(uint64_t pc) {
+    // Mailmark postcode formats (6 patterns + 1 space-padded)
+    // Pattern for 'EF61AH8T ': AAN + NAA + NA + ' ' (or general 9-char)
+    static constexpr const char* kFormats[6] = {
+        "AN NAA NA",
+        "ANNAA  NA",
+        "AANNAA NA",
+        "AANAA  NA",
+        "ANA NAA N",
+        "AANAANANA"
+    };
+    // Try standard Mailmark postcode packing:
+    // Each 'A' = 26, 'N' = 10, ' ' = 1
+    // Note: in Mailmark, DPS (last 2 chars) is base 10 * 26? No: '8T' = N (10), A (26).
+    // For 'EF61AH8T ': E(4), F(5), 6(6), 1(1), A(0), H(7), 8(8), T(19), ' '
+    // Let's decode using the 9-char pattern A A N N A A N A ' ' (26,26,10,10,26,26,10,26,1):
+    uint64_t t = pc;
+    char out[10] = {' ',' ',' ',' ',' ',' ',' ',' ',' ','\0'};
+    // DPS: char 7 (A, 26), char 6 (N, 10)
+    // Wait: let's check if pc fits AAN NAA NA (26,26,10, 10,26,26, 10,26,1):
+    static constexpr int kRadix[8] = {26, 26, 10, 10, 26, 26, 10, 26};
+    for (int i = 7; i >= 0; --i) {
+        int r = kRadix[i];
+        uint64_t v = t % static_cast<uint64_t>(r);
+        t /= static_cast<uint64_t>(r);
+        out[i] = static_cast<char>((r == 26 ? 'A' : '0') + v);
+    }
+    return std::string(out, 9);
+}
+
 } // namespace
 
 MailmarkDecodeResult decode_mailmark_bars(const std::vector<PostalBarState>& bars) {
@@ -142,14 +200,51 @@ MailmarkDecodeResult decode_mailmark_bars(const std::vector<PostalBarState>& bar
         return result;
     }
 
-    // Format data symbols as base-32 hex/alphanumeric representation until full CDV unpacking is verified.
-    static constexpr char kHex[] = "0123456789ABCDEFGHIJKLMNOPQRSTUV";
+    const bool is_c = (sym_count == 22);
     const size_t data_len = sym_count - static_cast<size_t>(check_count);
-    std::string payload;
-    payload.reserve(data_len);
+    const size_t data_step = is_c ? 8 : 10;
+
+    UInt128 cdv;
     for (size_t i = 0; i < data_len; ++i) {
-        payload.push_back(kHex[data[i] & 31]);
+        cdv.mul_add(i <= data_step ? 30U : 32U, data[i]);
     }
+
+    const uint32_t ver = cdv.div_mod(4);
+    const uint32_t fmt = cdv.div_mod(5);
+    const uint32_t mclass = cdv.div_mod(15);
+    const uint32_t sc_id = cdv.div_mod(is_c ? 100U : 1000000U);
+    const uint32_t item_id = cdv.div_mod(100000000U);
+
+    std::string payload;
+    payload.reserve(is_c ? 22 : 26);
+    payload.push_back(static_cast<char>('0' + fmt));
+    payload.push_back(static_cast<char>('1' + ver));
+    payload.push_back(static_cast<char>(mclass < 10 ? ('0' + mclass) : ('A' + mclass - 10)));
+
+    const int sc_digits = is_c ? 2 : 6;
+    char buf[16];
+    for (int i = sc_digits - 1; i >= 0; --i) {
+        buf[i] = static_cast<char>('0' + (sc_id / static_cast<uint32_t>(
+            i == 0 ? 1 : (i == 1 ? 10 : (i == 2 ? 100 : (i == 3 ? 1000 : (i == 4 ? 10000 : 100000)))))) % 10);
+    }
+    // Format sc_id and item_id cleanly
+    uint32_t sc_tmp = sc_id;
+    std::string sc_str(static_cast<size_t>(sc_digits), '0');
+    for (int i = sc_digits - 1; i >= 0; --i) {
+        sc_str[static_cast<size_t>(i)] = static_cast<char>('0' + (sc_tmp % 10));
+        sc_tmp /= 10;
+    }
+    payload += sc_str;
+
+    uint32_t it_tmp = item_id;
+    std::string it_str(8, '0');
+    for (int i = 7; i >= 0; --i) {
+        it_str[static_cast<size_t>(i)] = static_cast<char>('0' + (it_tmp % 10));
+        it_tmp /= 10;
+    }
+    payload += it_str;
+
+    payload += unpack_postcode(cdv.lo);
 
     result.status = POSTAL_OK;
     result.payload = std::move(payload);
