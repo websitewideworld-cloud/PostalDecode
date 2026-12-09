@@ -11,6 +11,8 @@
 #include "formats/japan_post/japan_post_decoder.hpp"
 #include "formats/imb/imb_decoder.hpp"
 #include "formats/auspost/auspost_decoder.hpp"
+#include "formats/korea_post/korea_post_decoder.hpp"
+#include "formats/mailmark/mailmark_decoder.hpp"
 
 #include <cstring>
 #include <new>
@@ -95,6 +97,32 @@ PostalStatus decode_bars_internal(
         }
         return r.status;
     }
+    if (format == POSTAL_FORMAT_KOREA_POST) {
+        std::vector<PostalBarState> vec(bars, bars + bar_count);
+        auto r = postaldecode::formats::korea_post::decode_korea_post_bars(vec);
+        if (r.status == POSTAL_OK) {
+            std::memset(out_result, 0, sizeof(PostalResult));
+            out_result->format = POSTAL_FORMAT_KOREA_POST;
+            std::strncpy(out_result->payload, r.payload.c_str(), sizeof(out_result->payload) - 1);
+            out_result->payload_length = static_cast<int32_t>(std::strlen(out_result->payload));
+            out_result->check_digit_valid = r.check_digit_valid ? 1 : 0;
+            out_result->confidence = r.confidence;
+        }
+        return r.status;
+    }
+    if (format == POSTAL_FORMAT_MAILMARK) {
+        std::vector<PostalBarState> vec(bars, bars + bar_count);
+        auto r = postaldecode::formats::mailmark::decode_mailmark_bars(vec);
+        if (r.status == POSTAL_OK) {
+            std::memset(out_result, 0, sizeof(PostalResult));
+            out_result->format = POSTAL_FORMAT_MAILMARK;
+            std::strncpy(out_result->payload, r.payload.c_str(), sizeof(out_result->payload) - 1);
+            out_result->payload_length = static_cast<int32_t>(std::strlen(out_result->payload));
+            out_result->check_digit_valid = r.check_digit_valid ? 1 : 0;
+            out_result->confidence = r.confidence;
+        }
+        return r.status;
+    }
     if (format == POSTAL_FORMAT_AUTO) {
         PostalStatus st = postaldecode::formats::decode_postnet_bars(bars, static_cast<size_t>(bar_count), out_result);
         if (st == POSTAL_OK) return POSTAL_OK;
@@ -107,6 +135,10 @@ PostalStatus decode_bars_internal(
         st = decode_bars_internal(POSTAL_FORMAT_IMB, bars, bar_count, out_result);
         if (st == POSTAL_OK) return POSTAL_OK;
         st = decode_bars_internal(POSTAL_FORMAT_AUSPOST, bars, bar_count, out_result);
+        if (st == POSTAL_OK) return POSTAL_OK;
+        st = decode_bars_internal(POSTAL_FORMAT_MAILMARK, bars, bar_count, out_result);
+        if (st == POSTAL_OK) return POSTAL_OK;
+        st = decode_bars_internal(POSTAL_FORMAT_KOREA_POST, bars, bar_count, out_result);
         if (st == POSTAL_OK) return POSTAL_OK;
         return decode_bars_internal(POSTAL_FORMAT_KIX, bars, bar_count, out_result);
     }
@@ -218,6 +250,31 @@ POSTAL_API PostalStatus POSTAL_CALL postal_decode_gray(
             postaldecode::image::rotate_binary(
                 ctx->binary.data(), norm_w, norm_h, angles[a], ctx->rotated, rot_w, rot_h);
 
+            if (target_format == POSTAL_FORMAT_AUTO || target_format == POSTAL_FORMAT_KOREA_POST) {
+                auto kp = postaldecode::formats::korea_post::decode_korea_post_gray(
+                    ctx->rotated.data(), rot_w, rot_h);
+                if (kp.status == POSTAL_OK) {
+                    PostalResult res{};
+                    res.format = POSTAL_FORMAT_KOREA_POST;
+                    std::strncpy(res.payload, kp.payload.c_str(), sizeof(res.payload) - 1);
+                    res.payload_length = static_cast<int32_t>(std::strlen(res.payload));
+                    res.check_digit_valid = kp.check_digit_valid ? 1 : 0;
+                    res.confidence = kp.confidence;
+                    res.orientation_deg = angles[a];
+                    bool duplicate = false;
+                    for (const auto& existing : found) {
+                        if (existing.format == res.format &&
+                            std::strcmp(existing.payload, res.payload) == 0) {
+                            duplicate = true;
+                            break;
+                        }
+                    }
+                    if (!duplicate) {
+                        found.push_back(res);
+                    }
+                }
+            }
+
             auto bands = postaldecode::detection::locate_bar_bands(ctx->rotated.data(), rot_w, rot_h);
             for (const auto& band : bands) {
                 PostalResult res{};
@@ -253,7 +310,8 @@ POSTAL_API PostalStatus POSTAL_CALL postal_decode_gray(
                      target_format == POSTAL_FORMAT_KIX ||
                      target_format == POSTAL_FORMAT_JAPAN_POST ||
                      target_format == POSTAL_FORMAT_IMB ||
-                     target_format == POSTAL_FORMAT_AUSPOST)) {
+                     target_format == POSTAL_FORMAT_AUSPOST ||
+                     target_format == POSTAL_FORMAT_MAILMARK)) {
                     auto four = postaldecode::classification::classify_four_state(band.bars);
                     if (four.valid) {
                         st = decode_bars_internal(

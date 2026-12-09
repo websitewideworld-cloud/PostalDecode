@@ -9,6 +9,8 @@ int run_kix_tests();
 int run_japan_post_tests();
 int run_imb_tests();
 int run_auspost_tests();
+int run_korea_post_tests();
+int run_mailmark_tests();
 #endif
 int run_pipeline_tests();
 int run_false_positive_tests();
@@ -24,6 +26,8 @@ int main() {
     failures += run_japan_post_tests();
     failures += run_imb_tests();
     failures += run_auspost_tests();
+    failures += run_korea_post_tests();
+    failures += run_mailmark_tests();
 #endif
     failures += run_pipeline_tests();
     failures += run_false_positive_tests();

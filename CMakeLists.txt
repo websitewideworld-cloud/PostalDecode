@@ -29,6 +29,8 @@ set(POSTALDECODE_SOURCES
     src/formats/japan_post/japan_post_decoder.cpp
     src/formats/imb/imb_decoder.cpp
     src/formats/auspost/auspost_decoder.cpp
+    src/formats/korea_post/korea_post_decoder.cpp
+    src/formats/mailmark/mailmark_decoder.cpp
 )
 
 function(postaldecode_configure_target target)
@@ -88,6 +90,8 @@ if(POSTALDECODE_BUILD_TESTS)
         tests/unit/test_japan_post.cpp
         tests/unit/test_imb.cpp
         tests/unit/test_auspost.cpp
+        tests/unit/test_korea_post.cpp
+        tests/unit/test_mailmark.cpp
     )
 
     if(TARGET postaldecode_static)

@@ -39,7 +39,9 @@ typedef enum PostalFormat {
     POSTAL_FORMAT_KIX        = 5,
     POSTAL_FORMAT_JAPAN_POST = 6,
     POSTAL_FORMAT_IMB        = 7,
-    POSTAL_FORMAT_AUSPOST    = 8
+    POSTAL_FORMAT_AUSPOST    = 8,
+    POSTAL_FORMAT_MAILMARK   = 9,
+    POSTAL_FORMAT_KOREA_POST = 10
 } PostalFormat;
 
 /** Bar state values for low-level bar-pattern decoding. */
