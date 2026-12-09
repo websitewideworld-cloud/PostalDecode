@@ -43,3 +43,12 @@ rules.ninja
 *~
 .DS_Store
 Thumbs.db
+
+# Internal agent instructions and development status/roadmap notes
+AGENTS.md
+docs/PROJECT_STATUS.md
+docs/CI_HISTORY.md
+docs/ROADMAP.md
+
+# Local Flutter test application and root barcode test assets
+flutter_test_app/
