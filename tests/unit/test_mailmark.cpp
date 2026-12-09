@@ -27,5 +27,22 @@ int run_mailmark_tests() {
         }
     }
 
+    // 3. Original 78-bar Mailmark Barcode L sequence
+    {
+        const char* seq = "DTTFATTDDTATTTATFTDFFFTFDFDAFTTTADTTFDTFDDDTDFDDFTFAADTFDTDTDTFAATAFDDTAATTDTT";
+        std::vector<PostalBarState> bars;
+        for (const char* p = seq; *p != '\0'; ++p) {
+            if (*p == 'F') bars.push_back(POSTAL_BAR_FULL);
+            else if (*p == 'A') bars.push_back(POSTAL_BAR_ASCENDER);
+            else if (*p == 'D') bars.push_back(POSTAL_BAR_DESCENDER);
+            else bars.push_back(POSTAL_BAR_TRACKER);
+        }
+        auto res = decode_mailmark_bars(bars);
+        if (res.status != POSTAL_OK || !res.check_digit_valid || res.payload.size() != 19) {
+            std::cerr << "[FAIL] Mailmark 78-bar Barcode L decode (status=" << res.status << ")\n";
+            ++failures;
+        }
+    }
+
     return failures;
 }

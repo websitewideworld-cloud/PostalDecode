@@ -31,17 +31,18 @@ static constexpr uint8_t kExtenderGroupL[26] = {
     2, 5, 7, 8, 13, 14, 15, 16, 21, 22, 23, 0, 1, 3, 4, 6, 9, 10, 11, 12, 17, 18, 19, 20, 24, 25
 };
 
-int bar_cluster_to_6bit(PostalBarState b0, PostalBarState b1, PostalBarState b2) {
+int bar_cluster_to_6bit(PostalBarState b0, PostalBarState b1, PostalBarState b2, size_t group_idx) {
     PostalBarState bs[3] = {b0, b1, b2};
     uint8_t u = 0;
     uint8_t l = 0;
+    const bool odd_group = (group_idx % 2) == 1;
     for (int i = 0; i < 3; ++i) {
         bool up = false;
         bool dn = false;
         switch (bs[i]) {
             case POSTAL_BAR_FULL:      up = true; dn = true; break;
-            case POSTAL_BAR_ASCENDER:  up = true; break;
-            case POSTAL_BAR_DESCENDER: dn = true; break;
+            case POSTAL_BAR_ASCENDER:  if (odd_group) dn = true; else up = true; break;
+            case POSTAL_BAR_DESCENDER: if (odd_group) up = true; else dn = true; break;
             case POSTAL_BAR_TRACKER:   break;
             default: return -1;
         }
@@ -116,7 +117,7 @@ MailmarkDecodeResult decode_mailmark_bars(const std::vector<PostalBarState>& bar
     const size_t sym_count = bars.size() / 3;
     std::vector<uint8_t> ext(sym_count, 0);
     for (size_t i = 0; i < sym_count; ++i) {
-        int v6 = bar_cluster_to_6bit(bars[i * 3], bars[i * 3 + 1], bars[i * 3 + 2]);
+        int v6 = bar_cluster_to_6bit(bars[i * 3], bars[i * 3 + 1], bars[i * 3 + 2], i);
         if (v6 < 0) {
             result.status = POSTAL_ERR_INVALID_FORMAT;
             return result;
