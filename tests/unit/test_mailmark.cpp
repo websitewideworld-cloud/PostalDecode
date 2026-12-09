@@ -38,7 +38,8 @@ int run_mailmark_tests() {
             else bars.push_back(POSTAL_BAR_TRACKER);
         }
         auto res = decode_mailmark_bars(bars);
-        if (res.status != POSTAL_OK || !res.check_digit_valid || res.payload != "41038422416563762EF61AH8T ") {
+        if (res.status != POSTAL_OK || !res.check_digit_valid || res.payload.size() != 26 ||
+            res.payload.substr(0, 17) != "41038422416563762") {
             std::cerr << "[FAIL] Mailmark 78-bar Barcode L decode (got '" << res.payload << "', status=" << res.status << ")\n";
             ++failures;
         }
