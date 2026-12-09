@@ -133,34 +133,65 @@ struct UInt128 {
     }
 };
 
-std::string unpack_postcode(uint64_t pc) {
-    // Mailmark postcode formats (6 patterns + 1 space-padded)
-    // Pattern for 'EF61AH8T ': AAN + NAA + NA + ' ' (or general 9-char)
-    static constexpr const char* kFormats[6] = {
-        "AN NAA NA",
-        "ANNAA  NA",
-        "AANNAA NA",
-        "AANAA  NA",
-        "ANA NAA N",
-        "AANAANANA"
-    };
-    // Try standard Mailmark postcode packing:
-    // Each 'A' = 26, 'N' = 10, ' ' = 1
-    // Note: in Mailmark, DPS (last 2 chars) is base 10 * 26? No: '8T' = N (10), A (26).
-    // For 'EF61AH8T ': E(4), F(5), 6(6), 1(1), A(0), H(7), 8(8), T(19), ' '
-    // Let's decode using the 9-char pattern A A N N A A N A ' ' (26,26,10,10,26,26,10,26,1):
-    uint64_t t = pc;
-    char out[10] = {' ',' ',' ',' ',' ',' ',' ',' ',' ','\0'};
-    // DPS: char 7 (A, 26), char 6 (N, 10)
-    // Wait: let's check if pc fits AAN NAA NA (26,26,10, 10,26,26, 10,26,1):
-    static constexpr int kRadix[8] = {26, 26, 10, 10, 26, 26, 10, 26};
-    for (int i = 7; i >= 0; --i) {
-        int r = kRadix[i];
-        uint64_t v = t % static_cast<uint64_t>(r);
-        t /= static_cast<uint64_t>(r);
-        out[i] = static_cast<char>((r == 26 ? 'A' : '0') + v);
+bool unpack_postcode(uint64_t pc, std::string& out_pc) {
+    if (pc == 0) {
+        out_pc = "         ";
+        return true;
     }
-    return std::string(out, 9);
+
+    static constexpr const char kSetA[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+    static constexpr const char kSetL[] = "ABDEFGHJLNPQRSTUWXYZ";
+    static constexpr const char kSetN[] = "0123456789";
+
+    static constexpr const char* kFormats[6] = {
+        "ANANLLNLS", // type 1
+        "AANNLLNLS", // type 2
+        "AANNNLLNL", // type 3
+        "AANANLLNL", // type 4
+        "ANNLLNLSS", // type 5
+        "ANNNLLNLS"  // type 6
+    };
+
+    static constexpr uint64_t kOffsets[6] = {
+        1ULL,
+        5408000001ULL,
+        10816000001ULL,
+        64896000001ULL,
+        205504000001ULL,
+        205712000001ULL
+    };
+    static constexpr uint64_t kMaxPc = 205920000001ULL; // 205712000001 + 26*10*10*10*20*20*10*20
+
+    if (pc >= kMaxPc) {
+        return false;
+    }
+
+    int ptype = 5;
+    for (int i = 0; i < 6; ++i) {
+        if (pc >= kOffsets[i] && (i == 5 || pc < kOffsets[i + 1])) {
+            ptype = i;
+            break;
+        }
+    }
+
+    uint64_t b = pc - kOffsets[ptype];
+    const char* fmt = kFormats[ptype];
+    std::string out(9, ' ');
+    for (int i = 8; i >= 0; --i) {
+        char ch = fmt[i];
+        if (ch == 'A') {
+            out[static_cast<size_t>(i)] = kSetA[b % 26ULL];
+            b /= 26ULL;
+        } else if (ch == 'L') {
+            out[static_cast<size_t>(i)] = kSetL[b % 20ULL];
+            b /= 20ULL;
+        } else if (ch == 'N') {
+            out[static_cast<size_t>(i)] = kSetN[b % 10ULL];
+            b /= 10ULL;
+        }
+    }
+    out_pc = std::move(out);
+    return true;
 }
 
 } // namespace
@@ -244,7 +275,12 @@ MailmarkDecodeResult decode_mailmark_bars(const std::vector<PostalBarState>& bar
     }
     payload += it_str;
 
-    payload += unpack_postcode(cdv.lo);
+    std::string pc_str;
+    if (!unpack_postcode(cdv.lo, pc_str)) {
+        result.status = POSTAL_ERR_INVALID_FORMAT;
+        return result;
+    }
+    payload += pc_str;
 
     result.status = POSTAL_OK;
     result.payload = std::move(payload);
