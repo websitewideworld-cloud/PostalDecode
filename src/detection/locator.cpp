@@ -105,7 +105,7 @@ std::vector<CandidateBand> locate_bar_bands(
         int32_t y_end = y - 1;
 
         auto bars = extract_bars_in_band(binary, width, y_start, y_end);
-        if (bars.size() >= 30) {
+        if (bars.size() >= 20) {
             CandidateBand band;
             band.y_start = y_start;
             band.y_end = y_end;
