@@ -4,6 +4,8 @@
 
 It performs 100% local, offline decoding with **zero third-party runtime dependencies** and is designed for integration into any application or language (C, C++, Dart/Flutter FFI, Android JNI, Python ctypes/CFFI, Swift, C# P/Invoke, Rust, WebAssembly).
 
+See [docs/INTEGRATION_GUIDE.md](docs/INTEGRATION_GUIDE.md) for full integration instructions, C/Flutter FFI examples, and troubleshooting.
+
 ## Supported Formats
 
 ### Supported Formats
