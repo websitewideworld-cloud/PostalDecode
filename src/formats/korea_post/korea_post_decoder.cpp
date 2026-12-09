@@ -14,14 +14,14 @@ namespace {
 static constexpr const char* kKoreaPatterns[10] = {
     "11100", // 0
     "00111", // 1
-    "01110", // 2
-    "10110", // 3
-    "01011", // 4
-    "11001", // 5
-    "10101", // 6
-    "01101", // 7
-    "11010", // 8
-    "10011"  // 9
+    "01011", // 2
+    "10011", // 3
+    "01101", // 4
+    "10101", // 5
+    "11001", // 6
+    "01110", // 7
+    "10110", // 8
+    "11010"  // 9
 };
 
 int match_digit(const std::string& bits) {
@@ -79,12 +79,13 @@ KoreaPostDecodeResult decode_korea_post_bars(const std::vector<PostalBarState>& 
         return result;
     }
 
-    // Printed in reverse order: least-significant digit first, most-significant 6th.
+    // Printed in reverse order: least-significant digit first, most-significant 6th, then check digit.
     std::string payload;
-    payload.reserve(6);
+    payload.reserve(7);
     for (int i = 5; i >= 0; --i) {
         payload.push_back(static_cast<char>('0' + digits[i]));
     }
+    payload.push_back(static_cast<char>('0' + digits[6]));
 
     result.status = POSTAL_OK;
     result.payload = std::move(payload);

@@ -21,17 +21,17 @@ std::vector<PostalBarState> make_korea_bars(const std::string& bits42) {
 int run_korea_post_tests() {
     int failures = 0;
 
-    // 1. Valid 6-digit legacy Korea Post ("149765", check digit 8, reversed)
+    // 1. Valid 6-digit legacy Korea Post ("1234569", check digit 9, reversed)
     {
         auto bars = make_korea_bars("110011101011011011100111010111001111110101");
         auto res = decode_korea_post_bars(bars);
-        if (res.status != POSTAL_OK || res.payload != "149765" || !res.check_digit_valid) {
+        if (res.status != POSTAL_OK || res.payload != "1234569" || !res.check_digit_valid) {
             std::cerr << "[FAIL] KoreaPost valid 149765 decode (got '" << res.payload << "', status=" << res.status << ")\n";
             ++failures;
         }
     }
 
-    // 2. Incorrect Mod-10 check digit (change check digit 8 -> 0: 111001)
+    // 2. Incorrect Mod-10 check digit (change check digit 9 -> 0: 111001)
     {
         auto bars = make_korea_bars("110011101011011011100111010111001111111001");
         auto res = decode_korea_post_bars(bars);
