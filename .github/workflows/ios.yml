@@ -9,7 +9,7 @@ on:
 jobs:
   macos-and-ios:
     name: macOS Tests + iOS Build (arm64 & Simulator)
-    runs-on: macos-latest
+    runs-on: macos-15-intel
 
     steps:
       - name: Checkout repository
