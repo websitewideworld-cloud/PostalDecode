@@ -31,6 +31,17 @@ std::vector<CandidateBand> locate_bar_bands(
     int32_t height
 );
 
+/**
+ * Skew-tolerant variant that projects bars along a tilted direction (degrees)
+ * inside candidate bands without rotating the full image.
+ */
+std::vector<CandidateBand> locate_bar_bands_skewed(
+    const uint8_t* binary,
+    int32_t width,
+    int32_t height,
+    float skew_deg
+);
+
 } // namespace detection
 } // namespace postaldecode
 

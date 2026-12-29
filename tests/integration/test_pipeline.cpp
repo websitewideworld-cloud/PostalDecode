@@ -1,4 +1,5 @@
 #include "postaldecode/postaldecode.h"
+#include <cstddef>
 #include <cstring>
 #include <iostream>
 #include <vector>
@@ -208,6 +209,210 @@ int run_pipeline_tests() {
             std::cerr << "[FAIL] Pipeline AusPost public API decode\n";
             ++failures;
         }
+    }
+
+    // 6. Explicit POSTAL_FORMAT_MAILMARK and POSTAL_FORMAT_KOREA_POST must be accepted (not UNSUPPORTED_FORMAT)
+    {
+        std::vector<uint8_t> blank(120 * 40, 255);
+        PostalDecodeOptions opts{};
+        opts.struct_size = sizeof(PostalDecodeOptions);
+        opts.format = POSTAL_FORMAT_MAILMARK;
+        PostalResultList results{};
+        PostalStatus st = postal_decode_gray(ctx1, blank.data(), 120, 40, 120, &opts, &results);
+        if (st == POSTAL_ERR_UNSUPPORTED_FORMAT) {
+            std::cerr << "[FAIL] Explicit POSTAL_FORMAT_MAILMARK returned UNSUPPORTED_FORMAT\n";
+            ++failures;
+        }
+        postal_free_results(&results);
+
+        opts.format = POSTAL_FORMAT_KOREA_POST;
+        st = postal_decode_gray(ctx1, blank.data(), 120, 40, 120, &opts, &results);
+        if (st == POSTAL_ERR_UNSUPPORTED_FORMAT) {
+            std::cerr << "[FAIL] Explicit POSTAL_FORMAT_KOREA_POST returned UNSUPPORTED_FORMAT\n";
+            ++failures;
+        }
+        postal_free_results(&results);
+
+        // Truly unsupported format value must still be rejected.
+        opts.format = static_cast<PostalFormat>(999);
+        st = postal_decode_gray(ctx1, blank.data(), 120, 40, 120, &opts, &results);
+        if (st != POSTAL_ERR_UNSUPPORTED_FORMAT) {
+            std::cerr << "[FAIL] Invalid format 999 should return UNSUPPORTED_FORMAT\n";
+            ++failures;
+        }
+        postal_free_results(&results);
+    }
+
+    // 7. 180-degree and 270-degree rotation tests
+    {
+        auto bars = build_postnet_bars("54321");
+        std::vector<uint8_t> img;
+        int32_t w = 0, h = 0;
+        render_bars_to_gray(bars, img, w, h);
+
+        int32_t w180 = 0, h180 = 0, w90 = 0, h90 = 0, w270 = 0, h270 = 0;
+        auto r90 = rotate_gray_90(img, w, h, w90, h90);
+        auto r180 = rotate_gray_90(r90, w90, h90, w180, h180);
+        auto r270 = rotate_gray_90(r180, w180, h180, w270, h270);
+
+        PostalResultList results{};
+        PostalStatus st = postal_decode_gray(ctx1, r180.data(), w180, h180, w180, nullptr, &results);
+        if (st != POSTAL_OK || results.count < 1 || std::strcmp(results.results[0].payload, "54321") != 0) {
+            std::cerr << "[FAIL] Pipeline POSTNET 180-degree rotation\n";
+            ++failures;
+        }
+        postal_free_results(&results);
+
+        st = postal_decode_gray(ctx1, r270.data(), w270, h270, w270, nullptr, &results);
+        if (st != POSTAL_OK || results.count < 1 || std::strcmp(results.results[0].payload, "54321") != 0) {
+            std::cerr << "[FAIL] Pipeline POSTNET 270-degree rotation\n";
+            ++failures;
+        }
+        postal_free_results(&results);
+    }
+
+    // 8. Legacy 28-byte PostalDecodeOptions ABI compatibility
+    {
+        auto bars = build_postnet_bars("12345");
+        std::vector<uint8_t> img;
+        int32_t w = 0, h = 0;
+        render_bars_to_gray(bars, img, w, h);
+        PostalDecodeOptions legacy_opts{};
+        legacy_opts.struct_size = static_cast<uint32_t>(offsetof(PostalDecodeOptions, rotation_hint_deg));
+        legacy_opts.format = POSTAL_FORMAT_AUTO;
+        legacy_opts.try_rotations = 1;
+        PostalResultList results{};
+        PostalStatus st = postal_decode_gray(ctx1, img.data(), w, h, w, &legacy_opts, &results);
+        if (st != POSTAL_OK || results.count != 1 || std::strcmp(results.results[0].payload, "12345") != 0) {
+            std::cerr << "[FAIL] Legacy 28-byte PostalDecodeOptions compatibility\n";
+            ++failures;
+        }
+        postal_free_results(&results);
+    }
+
+    // 9. Extended options: pixel_stride=2, FAST mode, max_results=1, invalid ROI
+    {
+        auto bars = build_postnet_bars("12345");
+        std::vector<uint8_t> img;
+        int32_t w = 0, h = 0;
+        render_bars_to_gray(bars, img, w, h);
+
+        std::vector<uint8_t> interleaved(static_cast<size_t>(w) * 2 * static_cast<size_t>(h), 99);
+        for (int32_t y = 0; y < h; ++y) {
+            for (int32_t x = 0; x < w; ++x) {
+                interleaved[static_cast<size_t>(y) * w * 2 + static_cast<size_t>(x) * 2] =
+                    img[static_cast<size_t>(y) * w + x];
+            }
+        }
+        PostalDecodeOptions opts{};
+        opts.struct_size = sizeof(PostalDecodeOptions);
+        opts.format = POSTAL_FORMAT_POSTNET;
+        opts.try_rotations = 1;
+        opts.rotation_hint_deg = 0;
+        opts.max_results = 1;
+        opts.scan_mode = POSTAL_SCAN_MODE_FAST;
+        opts.pixel_stride = 2;
+        PostalResultList results{};
+        PostalStatus st = postal_decode_gray(ctx1, interleaved.data(), w, h, w * 2, &opts, &results);
+        if (st != POSTAL_OK || results.count != 1 || std::strcmp(results.results[0].payload, "12345") != 0) {
+            std::cerr << "[FAIL] Extended options pixel_stride=2 / FAST mode\n";
+            ++failures;
+        }
+        postal_free_results(&results);
+
+        // Negative ROI must return INVALID_ARGUMENT.
+        opts.pixel_stride = 1;
+        opts.roi_x = -5;
+        st = postal_decode_gray(ctx1, img.data(), w, h, w, &opts, &results);
+        if (st != POSTAL_ERR_INVALID_ARGUMENT) {
+            std::cerr << "[FAIL] Negative ROI should return INVALID_ARGUMENT\n";
+            ++failures;
+        }
+        postal_free_results(&results);
+    }
+
+    // 10. Inverted barcode (light bars on dark background) + inverted 90-degree rotation
+    {
+        auto bars = build_postnet_bars("12345");
+        std::vector<uint8_t> img;
+        int32_t w = 0, h = 0;
+        render_bars_to_gray(bars, img, w, h, 0, 20, 235);
+        PostalResultList results{};
+        PostalStatus st = postal_decode_gray(ctx1, img.data(), w, h, w, nullptr, &results);
+        if (st != POSTAL_OK || results.count < 1 || std::strcmp(results.results[0].payload, "12345") != 0) {
+            std::cerr << "[FAIL] Inverted POSTNET decode\n";
+            ++failures;
+        }
+        postal_free_results(&results);
+
+        int32_t rw = 0, rh = 0;
+        auto rot = rotate_gray_90(img, w, h, rw, rh);
+        st = postal_decode_gray(ctx1, rot.data(), rw, rh, rw, nullptr, &results);
+        if (st != POSTAL_OK || results.count < 1 || std::strcmp(results.results[0].payload, "12345") != 0) {
+            std::cerr << "[FAIL] Inverted 90-deg POSTNET decode\n";
+            ++failures;
+        }
+        postal_free_results(&results);
+    }
+
+    // 11. Explicit downscaled scanning (2x)
+    {
+        auto bars = build_postnet_bars("902101234");
+        const int32_t pitch = 12;
+        const int32_t bar_w = 6;
+        const int32_t margin_x = 40;
+        const int32_t margin_y = 40;
+        const int32_t tall_h = 48;
+        const int32_t short_h = 20;
+        const int32_t w = margin_x * 2 + static_cast<int32_t>(bars.size()) * pitch;
+        const int32_t h = margin_y * 2 + tall_h;
+        std::vector<uint8_t> big(static_cast<size_t>(w) * h, 255);
+        for (size_t i = 0; i < bars.size(); ++i) {
+            int32_t x0 = margin_x + static_cast<int32_t>(i) * pitch;
+            int32_t bh = (bars[i] == POSTAL_BAR_TALL) ? tall_h : short_h;
+            int32_t y0 = margin_y + (tall_h - bh);
+            for (int32_t y = y0; y < y0 + bh; ++y) {
+                for (int32_t x = x0; x < x0 + bar_w; ++x) {
+                    big[static_cast<size_t>(y) * w + x] = 0;
+                }
+            }
+        }
+        PostalDecodeOptions opts{};
+        opts.struct_size = sizeof(PostalDecodeOptions);
+        opts.format = POSTAL_FORMAT_POSTNET;
+        opts.try_rotations = 1;
+        opts.try_downscale = 1;
+        opts.max_results = 1;
+        PostalResultList results{};
+        PostalStatus st = postal_decode_gray(ctx1, big.data(), w, h, w, &opts, &results);
+        if (st != POSTAL_OK || results.count != 1 || std::strcmp(results.results[0].payload, "902101234") != 0) {
+            std::cerr << "[FAIL] Downscaled 2x POSTNET decode\n";
+            ++failures;
+        }
+        postal_free_results(&results);
+    }
+
+    // 12. Legacy v1.1 44-byte PostalDecodeOptions ABI compatibility
+    {
+        auto bars = build_postnet_bars("12345");
+        std::vector<uint8_t> img;
+        int32_t w = 0, h = 0;
+        render_bars_to_gray(bars, img, w, h);
+        PostalDecodeOptions v11_opts{};
+        v11_opts.struct_size = static_cast<uint32_t>(offsetof(PostalDecodeOptions, try_invert));
+        v11_opts.format = POSTAL_FORMAT_AUTO;
+        v11_opts.try_rotations = 1;
+        v11_opts.rotation_hint_deg = 0;
+        v11_opts.max_results = 1;
+        v11_opts.scan_mode = POSTAL_SCAN_MODE_FAST;
+        v11_opts.pixel_stride = 1;
+        PostalResultList results{};
+        PostalStatus st = postal_decode_gray(ctx1, img.data(), w, h, w, &v11_opts, &results);
+        if (st != POSTAL_OK || results.count != 1 || std::strcmp(results.results[0].payload, "12345") != 0) {
+            std::cerr << "[FAIL] v1.1 44-byte PostalDecodeOptions compatibility\n";
+            ++failures;
+        }
+        postal_free_results(&results);
     }
 
     postal_destroy(ctx1);

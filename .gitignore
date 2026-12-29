@@ -52,3 +52,6 @@ docs/ROADMAP.md
 
 # Local Flutter test application and root barcode test assets
 flutter_test_app/
+
+# Graphify generated knowledge graphs
+graphify-out/
