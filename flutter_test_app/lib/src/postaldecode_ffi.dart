@@ -199,6 +199,13 @@ class PostalDecodeBindings {
         _freeResults = lib.lookupFunction<_PostalFreeResultsC, _PostalFreeResultsDart>('postal_free_results');
 
   factory PostalDecodeBindings.open() {
+    if (Platform.isIOS) {
+      try {
+        return PostalDecodeBindings._(DynamicLibrary.open('libpostaldecode.dylib'));
+      } catch (_) {
+        return PostalDecodeBindings._(DynamicLibrary.process());
+      }
+    }
     final libName = Platform.isAndroid || Platform.isLinux
         ? 'libpostaldecode.so'
         : Platform.isWindows

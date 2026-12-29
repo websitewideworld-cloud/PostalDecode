@@ -66,3 +66,23 @@ jobs:
         run: |
           nm -gU build-ios-device/Release-iphoneos/libpostaldecode_static.a | grep -E "postal_(version|create|destroy|decode_gray|decode_bars|free_results)"
           nm -gU build-ios-sim/Release-iphonesimulator/libpostaldecode_static.a | grep -E "postal_(version|create|destroy|decode_gray|decode_bars|free_results)"
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: Generate iOS Flutter scaffold and run Dart FFI decoding tests
+        working-directory: flutter_test_app
+        env:
+          DYLD_LIBRARY_PATH: ${{ github.workspace }}/build-macos
+          POSTALDECODE_FFI_TEST: "1"
+        run: |
+          flutter create --platforms=ios --org com.postaldecode .
+          flutter pub get
+          flutter analyze --no-fatal-infos --no-fatal-warnings
+          flutter test
+
+      - name: Build Flutter iOS Simulator app (no codesign)
+        working-directory: flutter_test_app
+        run: flutter build ios --simulator --debug --no-codesign
