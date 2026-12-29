@@ -50,8 +50,14 @@ docs/PROJECT_STATUS.md
 docs/CI_HISTORY.md
 docs/ROADMAP.md
 
-# Local Flutter test application and root barcode test assets
-flutter_test_app/
+# Local Flutter test app generated artifacts
+flutter_test_app/build/
+flutter_test_app/.dart_tool/
+flutter_test_app/ios/Pods/
+flutter_test_app/ios/DerivedData/
+flutter_test_app/.flutter-plugins*
+flutter_test_app/.idea/
+flutter_test_app/*.iml
 
 # Graphify generated knowledge graphs
 graphify-out/
