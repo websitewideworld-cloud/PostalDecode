@@ -24,7 +24,8 @@ bool extract_and_normalize(
     int32_t roi_h,
     std::vector<uint8_t>& dst,
     int32_t& out_w,
-    int32_t& out_h
+    int32_t& out_h,
+    int32_t* out_range = nullptr
 );
 
 /** Computes global Otsu threshold for a tightly packed 8-bit grayscale buffer. */

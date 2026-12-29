@@ -14,7 +14,8 @@ bool extract_and_normalize(
     int32_t roi_h,
     std::vector<uint8_t>& dst,
     int32_t& out_w,
-    int32_t& out_h
+    int32_t& out_h,
+    int32_t* out_range
 ) {
     const int32_t pstride = (src.pixel_stride > 0) ? src.pixel_stride : 1;
     if (!src.data || src.width <= 0 || src.height <= 0 || pstride <= 0) {
@@ -70,31 +71,28 @@ bool extract_and_normalize(
     }
 
     const int32_t range = static_cast<int32_t>(max_val) - static_cast<int32_t>(min_val);
+    if (out_range) {
+        *out_range = range;
+    }
+    if (range <= 10) {
+        // Uniform/blank frame: caller can early-exit without copying or binarizing.
+        return true;
+    }
     for (int32_t y = 0; y < h; ++y) {
         const uint8_t* row = src.data
             + static_cast<size_t>(y0 + y) * static_cast<size_t>(src.stride)
             + static_cast<size_t>(x0) * static_cast<size_t>(pstride);
         uint8_t* out_row = dst.data() + static_cast<size_t>(y) * static_cast<size_t>(w);
-        if (range <= 10) {
-            if (pstride == 1) {
-                std::copy_n(row, w, out_row);
-            } else {
-                for (int32_t x = 0; x < w; ++x) {
-                    out_row[x] = row[static_cast<size_t>(x) * static_cast<size_t>(pstride)];
-                }
+        if (pstride == 1) {
+            for (int32_t x = 0; x < w; ++x) {
+                int32_t norm = (static_cast<int32_t>(row[x]) - min_val) * 255 / range;
+                out_row[x] = static_cast<uint8_t>(std::clamp(norm, 0, 255));
             }
         } else {
-            if (pstride == 1) {
-                for (int32_t x = 0; x < w; ++x) {
-                    int32_t norm = (static_cast<int32_t>(row[x]) - min_val) * 255 / range;
-                    out_row[x] = static_cast<uint8_t>(std::clamp(norm, 0, 255));
-                }
-            } else {
-                for (int32_t x = 0; x < w; ++x) {
-                    int32_t v = static_cast<int32_t>(row[static_cast<size_t>(x) * static_cast<size_t>(pstride)]);
-                    int32_t norm = (v - min_val) * 255 / range;
-                    out_row[x] = static_cast<uint8_t>(std::clamp(norm, 0, 255));
-                }
+            for (int32_t x = 0; x < w; ++x) {
+                int32_t v = static_cast<int32_t>(row[static_cast<size_t>(x) * static_cast<size_t>(pstride)]);
+                int32_t norm = (v - min_val) * 255 / range;
+                out_row[x] = static_cast<uint8_t>(std::clamp(norm, 0, 255));
             }
         }
     }

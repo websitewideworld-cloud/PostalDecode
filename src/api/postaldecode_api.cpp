@@ -415,9 +415,14 @@ POSTAL_API PostalStatus POSTAL_CALL postal_decode_gray(
 
         postaldecode::image::GrayView view{pixels, width, height, stride, pixel_stride};
         int32_t norm_w = 0, norm_h = 0;
+        int32_t contrast_range = 255;
         if (!postaldecode::image::extract_and_normalize(
-                view, roi_x, roi_y, roi_w, roi_h, ctx->work_gray, norm_w, norm_h)) {
+                view, roi_x, roi_y, roi_w, roi_h, ctx->work_gray, norm_w, norm_h, &contrast_range)) {
             return POSTAL_ERR_INVALID_ARGUMENT;
+        }
+        // Empty/uniform frame early exit: zero plausible contrast for any barcode.
+        if (contrast_range <= 10) {
+            return POSTAL_ERR_NOT_FOUND;
         }
 
         // Order orientations starting from rotation_hint_deg.
@@ -446,6 +451,22 @@ POSTAL_API PostalStatus POSTAL_CALL postal_decode_gray(
                 ctx, norm_w, norm_h, angles[a], target_format, max_results, false, found);
             if (max_results > 0 && static_cast<int32_t>(found.size()) >= max_results) {
                 break;
+            }
+        }
+
+        const bool enable_invert =
+            (try_invert > 0) ||
+            (try_invert == 0 && scan_mode != POSTAL_SCAN_MODE_FAST);
+
+        // Stage 1b: Cheap inverted global Otsu fast path (before expensive adaptive integral image).
+        if (found.empty() && enable_invert) {
+            postaldecode::image::invert_binary_inplace(ctx->binary);
+            for (int32_t a = 0; a < num_angles; ++a) {
+                try_decode_binary_orientation(
+                    ctx, norm_w, norm_h, angles[a], target_format, max_results, false, found);
+                if (max_results > 0 && static_cast<int32_t>(found.size()) >= max_results) {
+                    break;
+                }
             }
         }
 
@@ -489,9 +510,6 @@ POSTAL_API PostalStatus POSTAL_CALL postal_decode_gray(
             (found.empty() || scan_mode == POSTAL_SCAN_MODE_ROBUST);
         const bool want_skew = (scan_mode == POSTAL_SCAN_MODE_ROBUST) ||
                                (scan_mode == POSTAL_SCAN_MODE_DEFAULT && found.empty());
-        const bool enable_invert =
-            (try_invert > 0) ||
-            (try_invert == 0 && scan_mode != POSTAL_SCAN_MODE_FAST);
 
         if (want_adaptive && (max_results == 0 || static_cast<int32_t>(found.size()) < max_results)) {
             postaldecode::image::binarize_adaptive(
