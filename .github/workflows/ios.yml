@@ -93,8 +93,8 @@ jobs:
             s.platform         = :ios, '13.0'
             s.vendored_libraries = 'libpostaldecode_static.a'
             s.libraries        = 'c++'
-            s.pod_target_xcconfig = {
-              'OTHER_LDFLAGS' => '-force_load $(PODS_TARGET_SRCROOT)/libpostaldecode_static.a'
+            s.user_target_xcconfig = {
+              'OTHER_LDFLAGS' => '$(inherited) -force_load "${PODS_ROOT}/../PostalDecodeNative/libpostaldecode_static.a"'
             }
           end
           EOF
@@ -123,6 +123,7 @@ jobs:
           end
           EOF
           flutter pub get
+          (cd ios && pod install --repo-update)
           flutter analyze --no-fatal-infos --no-fatal-warnings
           flutter test
 
