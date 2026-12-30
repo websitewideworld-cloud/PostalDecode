@@ -48,12 +48,12 @@ jobs:
             -DPOSTALDECODE_BUILD_EXAMPLES=OFF
           cmake --build build-ios-device --config Release -- -sdk iphoneos CODE_SIGNING_ALLOWED=NO
 
-      - name: Build iOS Simulator static library (arm64)
+      - name: Build iOS Simulator static library (arm64 + x86_64)
         run: |
           cmake -B build-ios-sim \
             -G Xcode \
             -DCMAKE_SYSTEM_NAME=iOS \
-            -DCMAKE_OSX_ARCHITECTURES=arm64 \
+            -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" \
             -DCMAKE_OSX_SYSROOT=iphonesimulator \
             -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0 \
             -DPOSTALDECODE_BUILD_SHARED=OFF \
@@ -62,7 +62,7 @@ jobs:
             -DPOSTALDECODE_BUILD_EXAMPLES=OFF
           cmake --build build-ios-sim --config Release -- -sdk iphonesimulator CODE_SIGNING_ALLOWED=NO
 
-      - name: Verify exported C API symbols in iOS arm64 archive
+      - name: Verify exported C API symbols in iOS archives
         run: |
           nm -gU build-ios-device/Release-iphoneos/libpostaldecode_static.a | grep -E "postal_(version|create|destroy|decode_gray|decode_bars|free_results)"
           nm -gU build-ios-sim/Release-iphonesimulator/libpostaldecode_static.a | grep -E "postal_(version|create|destroy|decode_gray|decode_bars|free_results)"
@@ -72,17 +72,76 @@ jobs:
         with:
           channel: stable
 
-      - name: Generate iOS Flutter scaffold and run Dart FFI decoding tests
+      - name: Generate iOS scaffold, link PostalDecode into Runner, and run macOS Dart FFI tests
         working-directory: flutter_test_app
         env:
           DYLD_LIBRARY_PATH: ${{ github.workspace }}/build-macos
           POSTALDECODE_FFI_TEST: "1"
         run: |
           flutter create --platforms=ios --org com.postaldecode .
+          mkdir -p ios/PostalDecodeNative
+          cp "${{ github.workspace }}/build-ios-sim/Release-iphonesimulator/libpostaldecode_static.a" ios/PostalDecodeNative/
+          cat << 'EOF' > ios/PostalDecodeNative/PostalDecodeNative.podspec
+          Pod::Spec.new do |s|
+            s.name             = 'PostalDecodeNative'
+            s.version          = '1.0.0'
+            s.summary          = 'Native PostalDecode C++ library'
+            s.homepage         = 'https://github.com/websitewideworld-cloud/PostalDecode'
+            s.license          = { :type => 'MIT' }
+            s.author           = { 'PostalDecode' => 'noreply@example.com' }
+            s.source           = { :path => '.' }
+            s.platform         = :ios, '13.0'
+            s.vendored_libraries = 'libpostaldecode_static.a'
+            s.libraries        = 'c++'
+            s.pod_target_xcconfig = {
+              'OTHER_LDFLAGS' => '-force_load $(PODS_TARGET_SRCROOT)/libpostaldecode_static.a'
+            }
+          end
+          EOF
+          cat << 'EOF' > ios/Podfile
+          platform :ios, '13.0'
+          ENV['COCOAPODS_DISABLE_STATS'] = 'true'
+          def flutter_root
+            generated_xcode_build_settings_path = File.expand_path(File.join('..', 'Flutter', 'Generated.xcconfig'), __FILE__)
+            File.foreach(generated_xcode_build_settings_path) do |line|
+              matches = line.match(/FLUTTER_ROOT\=(.*)/)
+              return matches[1].strip if matches
+            end
+            raise "FLUTTER_ROOT not found"
+          end
+          require File.expand_path(File.join('packages', 'flutter_tools', 'bin', 'podhelper'), flutter_root)
+          flutter_ios_podfile_setup
+          target 'Runner' do
+            use_frameworks!
+            pod 'PostalDecodeNative', :path => 'PostalDecodeNative'
+            flutter_install_all_ios_pods File.dirname(File.realpath(__FILE__))
+          end
+          post_install do |installer|
+            installer.pods_project.targets.each do |target|
+              flutter_additional_ios_build_settings(target)
+            end
+          end
+          EOF
           flutter pub get
           flutter analyze --no-fatal-infos --no-fatal-warnings
           flutter test
 
-      - name: Build Flutter iOS Simulator app (no codesign)
+      - name: Boot iPhone Simulator and run Flutter integration_test via in-process FFI
         working-directory: flutter_test_app
-        run: flutter build ios --simulator --debug --no-codesign
+        run: |
+          SIM_INFO=$(xcrun simctl list devices available -j | python3 -c "
+          import json, sys
+          data = json.load(sys.stdin)['devices']
+          for rt, devs in sorted(data.items(), reverse=True):
+              if 'iOS' not in rt: continue
+              for d in devs:
+                  if 'iPhone' in d['name'] and d.get('isAvailable'):
+                      print(d['udid'], '|', d['name'], '|', rt)
+                      sys.exit(0)
+          sys.exit(1)
+          ")
+          echo "Selected Simulator: $SIM_INFO"
+          SIM_UDID=$(echo "$SIM_INFO" | awk -F' \\| ' '{print $1}')
+          xcrun simctl boot "$SIM_UDID" || true
+          xcrun simctl bootstatus "$SIM_UDID" -b
+          flutter test integration_test/postaldecode_sim_test.dart -d "$SIM_UDID" --no-pub
