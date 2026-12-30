@@ -246,6 +246,8 @@ class _PostalScannerPageState extends State<PostalScannerPage>
           _elapsedMs = sw.elapsedMilliseconds;
           _state = _ScannerState.result;
         });
+      } else if (output.status != PostalStatus.errNotFound) {
+        debugPrint('Camera decode non-OK status: ${PostalStatus.describe(output.status)}');
       }
     }).catchError((Object e) {
       debugPrint('Camera decode error: $e');
