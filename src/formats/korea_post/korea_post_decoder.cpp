@@ -112,7 +112,8 @@ KoreaPostDecodeResult try_decode_row_cluster(
 ) {
     KoreaPostDecodeResult invalid;
     const size_t run_count = c_end - c_start;
-    if (run_count < 20 || run_count > 42) {
+    // Korea Post always encodes 7 digits (6 data reversed + 1 check) with 4 bars per digit (28 bars).
+    if (run_count != 28) {
         return invalid;
     }
 
@@ -176,7 +177,7 @@ KoreaPostDecodeResult decode_korea_post_scanline(const uint8_t* row, int32_t wid
         }
         runs.push_back(RunSegment{s, x - 1});
     }
-    if (runs.size() < 20) {
+    if (runs.size() < 28) {
         return result;
     }
 
@@ -198,7 +199,7 @@ KoreaPostDecodeResult decode_korea_post_scanline(const uint8_t* row, int32_t wid
                (runs[c_end].start - runs[c_end - 1].end - 1) <= split_gap) {
             ++c_end;
         }
-        if (c_end - c_start >= 20 && c_end - c_start <= 42) {
+        if (c_end - c_start == 28) {
             auto r = try_decode_row_cluster(row, width, runs, c_start, c_end);
             if (r.status == POSTAL_OK) {
                 return r;
@@ -208,7 +209,7 @@ KoreaPostDecodeResult decode_korea_post_scanline(const uint8_t* row, int32_t wid
     }
 
     // Fallback: try whole run range if clutter merged gaps slightly.
-    if (runs.size() >= 20 && runs.size() <= 42) {
+    if (runs.size() == 28) {
         return try_decode_row_cluster(row, width, runs, 0, runs.size());
     }
     return result;

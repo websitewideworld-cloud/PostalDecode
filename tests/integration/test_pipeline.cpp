@@ -415,6 +415,135 @@ int run_pipeline_tests() {
         postal_free_results(&results);
     }
 
+    // 13. Japan Post vs Korea Post AUTO disambiguation & check digits CC7 (17) / CC8 (18)
+    {
+        auto render_four_state = [](const char* seq, std::vector<uint8_t>& img, int32_t& w, int32_t& h) {
+            const size_t n = std::strlen(seq);
+            const int32_t pitch = 4;
+            const int32_t bar_w = 2;
+            const int32_t mx = 16;
+            const int32_t my = 16;
+            const int32_t full_h = 24;
+            w = mx * 2 + static_cast<int32_t>(n) * pitch;
+            h = my * 2 + full_h;
+            img.assign(static_cast<size_t>(w) * h, 255);
+            for (size_t i = 0; i < n; ++i) {
+                int32_t y0 = my;
+                int32_t y1 = my + full_h;
+                if (seq[i] == 'A') {
+                    y1 = my + 16;
+                } else if (seq[i] == 'D') {
+                    y0 = my + 8;
+                } else if (seq[i] == 'T') {
+                    y0 = my + 8;
+                    y1 = my + 16;
+                }
+                int32_t x0 = mx + static_cast<int32_t>(i) * pitch;
+                for (int32_t y = y0; y < y1; ++y) {
+                    for (int32_t x = x0; x < x0 + bar_w; ++x) {
+                        img[static_cast<size_t>(y) * w + x] = 0;
+                    }
+                }
+            }
+        };
+
+        auto render_korea = [](const char* bits42, std::vector<uint8_t>& img, int32_t& w, int32_t& h) {
+            const size_t n = std::strlen(bits42);
+            const int32_t pitch = 6;
+            const int32_t bar_w = 2;
+            const int32_t mx = 16;
+            const int32_t my = 16;
+            const int32_t bar_h = 24;
+            w = mx * 2 + static_cast<int32_t>(n) * pitch;
+            h = my * 2 + bar_h;
+            img.assign(static_cast<size_t>(w) * h, 255);
+            for (size_t i = 0; i < n; ++i) {
+                if (bits42[i] != '1') continue;
+                int32_t x0 = mx + static_cast<int32_t>(i) * pitch;
+                for (int32_t y = my; y < my + bar_h; ++y) {
+                    for (int32_t x = x0; x < x0 + bar_w; ++x) {
+                        img[static_cast<size_t>(y) * w + x] = 0;
+                    }
+                }
+            }
+        };
+
+        struct JpCase {
+            const char* name;
+            const char* seq;
+            const char* expected;
+        };
+        const JpCase jp_cases[] = {
+            {"6540123789-A-K-Z", "FDDAFFTFFADFTTFFTFDADFAAFDADFTFFTFTDATFTTTFTDTAFTTTFTADTFTFTDADFADF", "6540123789-A-K-Z"},
+            {"1234567 (CC8)",    "FDFFTFDADFAFADFTFDAFAFDTDATDATDATDATDATDATDATDATDATDATDATDATDAFFFDF", "1234567"},
+            {"1234568 (CC7)",    "FDFFTFDADFAFADFTFDAFADFTDATDATDATDATDATDATDATDATDATDATDATDATDATTFDF", "1234568"}
+        };
+        for (const auto& tc : jp_cases) {
+            std::vector<uint8_t> img;
+            int32_t w = 0, h = 0;
+            render_four_state(tc.seq, img, w, h);
+            PostalResultList results{};
+            PostalStatus st = postal_decode_gray(ctx1, img.data(), w, h, w, nullptr, &results);
+            if (st != POSTAL_OK || results.count != 1 ||
+                results.results[0].format != POSTAL_FORMAT_JAPAN_POST ||
+                std::strcmp(results.results[0].payload, tc.expected) != 0) {
+                std::cerr << "[FAIL] Pipeline AUTO Japan Post " << tc.name << " decode (st=" << st
+                          << ", count=" << results.count
+                          << ", fmt=" << (results.count > 0 ? static_cast<int>(results.results[0].format) : -1)
+                          << ", payload=" << (results.count > 0 ? results.results[0].payload : "") << ")\n";
+                ++failures;
+            }
+            postal_free_results(&results);
+        }
+
+        // Invalid Japan Post checksum must be rejected in AUTO mode.
+        {
+            std::vector<uint8_t> img;
+            int32_t w = 0, h = 0;
+            render_four_state("FDFFTFDADFAFADFTFDAFAFDTDATDATDATDATDATDATDATDATDATDATDATDATDATTFDF", img, w, h);
+            PostalResultList results{};
+            PostalStatus st = postal_decode_gray(ctx1, img.data(), w, h, w, nullptr, &results);
+            if (st == POSTAL_OK) {
+                std::cerr << "[FAIL] Pipeline AUTO bad-checksum Japan Post should be rejected\n";
+                ++failures;
+            }
+            postal_free_results(&results);
+        }
+
+        // Genuine Korea Post "1234569" must still decode as POSTAL_FORMAT_KOREA_POST in AUTO mode.
+        {
+            std::vector<uint8_t> img;
+            int32_t w = 0, h = 0;
+            render_korea("110011101011011011100111010111001111110101", img, w, h);
+            PostalResultList results{};
+            PostalStatus st = postal_decode_gray(ctx1, img.data(), w, h, w, nullptr, &results);
+            if (st != POSTAL_OK || results.count != 1 ||
+                results.results[0].format != POSTAL_FORMAT_KOREA_POST ||
+                std::strcmp(results.results[0].payload, "1234569") != 0) {
+                std::cerr << "[FAIL] Pipeline AUTO Korea Post 1234569 decode (st=" << st
+                          << ", count=" << results.count
+                          << ", fmt=" << (results.count > 0 ? static_cast<int>(results.results[0].format) : -1)
+                          << ", payload=" << (results.count > 0 ? results.results[0].payload : "") << ")\n";
+                ++failures;
+            }
+            postal_free_results(&results);
+        }
+
+        // Invalid Korea Post checksum must be rejected in AUTO mode.
+        {
+            std::vector<uint8_t> img;
+            int32_t w = 0, h = 0;
+            render_korea("110011101011011011100111010111001111111001", img, w, h);
+            PostalResultList results{};
+            PostalStatus st = postal_decode_gray(ctx1, img.data(), w, h, w, nullptr, &results);
+            if (st == POSTAL_OK) {
+                std::cerr << "[FAIL] Pipeline AUTO bad-checksum Korea Post should be rejected\n";
+                ++failures;
+            }
+            postal_free_results(&results);
+        }
+    }
+
     postal_destroy(ctx1);
     postal_destroy(ctx2);
 

@@ -30,8 +30,8 @@ constexpr BarTriplet kJapanPostTable[19] = {
     {{POSTAL_BAR_TRACKER,   POSTAL_BAR_DESCENDER, POSTAL_BAR_ASCENDER}},  // 14: CC4 (4,3,2)
     {{POSTAL_BAR_TRACKER,   POSTAL_BAR_ASCENDER,  POSTAL_BAR_DESCENDER}}, // 15: CC5 (4,2,3)
     {{POSTAL_BAR_ASCENDER,  POSTAL_BAR_TRACKER,   POSTAL_BAR_DESCENDER}}, // 16: CC6 (2,4,3)
-    {{POSTAL_BAR_FULL,      POSTAL_BAR_ASCENDER,  POSTAL_BAR_TRACKER}},   // 17: CC7 (1,2,4)
-    {{POSTAL_BAR_FULL,      POSTAL_BAR_DESCENDER, POSTAL_BAR_TRACKER}}    // 18: CC8 (1,3,4)
+    {{POSTAL_BAR_TRACKER,   POSTAL_BAR_TRACKER,   POSTAL_BAR_FULL}},      // 17: CC7 (4,4,1)
+    {{POSTAL_BAR_FULL,      POSTAL_BAR_FULL,      POSTAL_BAR_FULL}}       // 18: CC8 (1,1,1)
 };
 
 int decode_triplet(const PostalBarState* b) {
@@ -100,7 +100,13 @@ JapanPostDecodeResult decode_japan_post_bars(const std::vector<PostalBarState>& 
         } else if (v == 13 && i + 1 < 20 && values[i + 1] <= 5) {
             payload.push_back(static_cast<char>('U' + values[++i]));
         } else if (v == 14) {
-            // CC4: padding character — stop or skip
+            // CC4: padding character — all remaining symbols must also be CC4
+            for (int j = i + 1; j < 20; ++j) {
+                if (values[j] != 14) {
+                    result.status = POSTAL_ERR_INVALID_FORMAT;
+                    return result;
+                }
+            }
             break;
         } else {
             result.status = POSTAL_ERR_INVALID_FORMAT;

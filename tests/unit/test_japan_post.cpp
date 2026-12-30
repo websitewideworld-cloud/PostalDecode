@@ -25,8 +25,8 @@ void push_jp_triplet(int v, std::vector<PostalBarState>& out) {
         {POSTAL_BAR_TRACKER,   POSTAL_BAR_DESCENDER, POSTAL_BAR_ASCENDER},  // 14 (CC4)
         {POSTAL_BAR_TRACKER,   POSTAL_BAR_ASCENDER,  POSTAL_BAR_DESCENDER}, // 15 (CC5)
         {POSTAL_BAR_ASCENDER,  POSTAL_BAR_TRACKER,   POSTAL_BAR_DESCENDER}, // 16 (CC6)
-        {POSTAL_BAR_FULL,      POSTAL_BAR_ASCENDER,  POSTAL_BAR_TRACKER},   // 17 (CC7)
-        {POSTAL_BAR_FULL,      POSTAL_BAR_DESCENDER, POSTAL_BAR_TRACKER}    // 18 (CC8)
+        {POSTAL_BAR_TRACKER,   POSTAL_BAR_TRACKER,   POSTAL_BAR_FULL},      // 17 (CC7)
+        {POSTAL_BAR_FULL,      POSTAL_BAR_FULL,      POSTAL_BAR_FULL}       // 18 (CC8)
     };
     out.push_back(kTbl[v][0]);
     out.push_back(kTbl[v][1]);
@@ -106,6 +106,48 @@ int run_japan_post_tests() {
         if (res.status != POSTAL_OK || res.payload != "6540123789-A-K-Z" || !res.check_digit_valid) {
             std::cerr << "[FAIL] Japan Post 6540123789-A-K-Z decode (status=" << res.status
                       << ", payload=" << res.payload << ")\n";
+            ++failures;
+        }
+    }
+
+    // 5. Regression test for numeric-only "1234567" (check digit 18 = CC8: F,F,F)
+    {
+        const char* seq = "FDFFTFDADFAFADFTFDAFAFDTDATDATDATDATDATDATDATDATDATDATDATDATDAFFFDF";
+        std::vector<PostalBarState> bars;
+        bars.reserve(67);
+        for (int i = 0; i < 67; ++i) {
+            if (seq[i] == 'F') bars.push_back(POSTAL_BAR_FULL);
+            else if (seq[i] == 'A') bars.push_back(POSTAL_BAR_ASCENDER);
+            else if (seq[i] == 'D') bars.push_back(POSTAL_BAR_DESCENDER);
+            else bars.push_back(POSTAL_BAR_TRACKER);
+        }
+        auto res = decode_japan_post_bars(bars);
+        if (res.status != POSTAL_OK || res.payload != "1234567" || !res.check_digit_valid) {
+            std::cerr << "[FAIL] Japan Post 1234567 (CC8 check digit) decode (status=" << res.status
+                      << ", payload=" << res.payload << ")\n";
+            ++failures;
+        }
+    }
+
+    // 6. Regression test for numeric-only "1234568" (check digit 17 = CC7: T,T,F)
+    {
+        std::vector<int> vals = {1,2,3,4,5,6,8, 14,14,14,14,14,14,14,14,14,14,14,14,14};
+        auto bars = encode_jp(vals);
+        auto res = decode_japan_post_bars(bars);
+        if (res.status != POSTAL_OK || res.payload != "1234568" || !res.check_digit_valid) {
+            std::cerr << "[FAIL] Japan Post 1234568 (CC7 check digit) decode (status=" << res.status
+                      << ", payload=" << res.payload << ")\n";
+            ++failures;
+        }
+    }
+
+    // 7. Reject non-padding symbol after CC4 padding
+    {
+        std::vector<int> vals = {1,2,3,4,5,6,7, 14, 1, 14,14,14,14,14,14,14,14,14,14,14};
+        auto bars = encode_jp(vals);
+        auto res = decode_japan_post_bars(bars);
+        if (res.status != POSTAL_ERR_INVALID_FORMAT) {
+            std::cerr << "[FAIL] Japan Post non-padding after CC4 should fail\n";
             ++failures;
         }
     }

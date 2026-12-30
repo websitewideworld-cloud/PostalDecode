@@ -267,6 +267,17 @@ void try_decode_binary_orientation(
         rot_ptr = ctx->rotated.data();
     }
 
+    // In AUTO mode, run 2-state/4-state band localization (with start/stop framing and
+    // format-specific checksums) before Korea Post's single-scanline 1D heuristic.
+    if (target_format != POSTAL_FORMAT_KOREA_POST) {
+        auto bands = postaldecode::detection::locate_bar_bands(rot_ptr, rot_w, rot_h);
+        try_decode_bands(bands, target_format, angle_deg, max_results, found);
+    }
+
+    if (max_results > 0 && static_cast<int32_t>(found.size()) >= max_results) {
+        return;
+    }
+
     if (target_format == POSTAL_FORMAT_AUTO || target_format == POSTAL_FORMAT_KOREA_POST) {
         auto kp = postaldecode::formats::korea_post::decode_korea_post_gray(rot_ptr, rot_w, rot_h);
         if (kp.status == POSTAL_OK) {
@@ -287,18 +298,13 @@ void try_decode_binary_orientation(
         return;
     }
 
-    if (target_format != POSTAL_FORMAT_KOREA_POST) {
-        auto bands = postaldecode::detection::locate_bar_bands(rot_ptr, rot_w, rot_h);
-        try_decode_bands(bands, target_format, angle_deg, max_results, found);
-
-        if (try_skew && (max_results == 0 || static_cast<int32_t>(found.size()) < max_results) && found.empty()) {
-            static constexpr float kSkewAngles[] = {2.0f, -2.0f, 5.0f, -5.0f, 10.0f, -10.0f, 15.0f, -15.0f, 20.0f, -20.0f};
-            for (float skew : kSkewAngles) {
-                auto sbands = postaldecode::detection::locate_bar_bands_skewed(rot_ptr, rot_w, rot_h, skew);
-                try_decode_bands(sbands, target_format, angle_deg, max_results, found);
-                if (!found.empty()) {
-                    break;
-                }
+    if (target_format != POSTAL_FORMAT_KOREA_POST && try_skew && found.empty()) {
+        static constexpr float kSkewAngles[] = {2.0f, -2.0f, 5.0f, -5.0f, 10.0f, -10.0f, 15.0f, -15.0f, 20.0f, -20.0f};
+        for (float skew : kSkewAngles) {
+            auto sbands = postaldecode::detection::locate_bar_bands_skewed(rot_ptr, rot_w, rot_h, skew);
+            try_decode_bands(sbands, target_format, angle_deg, max_results, found);
+            if (!found.empty()) {
+                break;
             }
         }
     }
