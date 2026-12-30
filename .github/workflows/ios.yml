@@ -90,7 +90,7 @@ jobs:
             s.license          = { :type => 'MIT' }
             s.author           = { 'PostalDecode' => 'noreply@example.com' }
             s.source           = { :path => '.' }
-            s.platform         = :ios, '13.0'
+            s.platform         = :ios, '15.0'
             s.vendored_libraries = 'libpostaldecode_static.a'
             s.libraries        = 'c++'
             s.user_target_xcconfig = {
@@ -99,7 +99,7 @@ jobs:
           end
           EOF
           cat << 'EOF' > ios/Podfile
-          platform :ios, '13.0'
+          platform :ios, '15.0'
           ENV['COCOAPODS_DISABLE_STATS'] = 'true'
           def flutter_root
             generated_xcode_build_settings_path = File.expand_path(File.join('..', 'Flutter', 'Generated.xcconfig'), __FILE__)
